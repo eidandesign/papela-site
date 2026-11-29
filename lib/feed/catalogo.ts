@@ -84,6 +84,27 @@ function limpia(s: string | null | undefined): string | null {
   return t.length > 0 ? t : null;
 }
 
+/** Para comparar nombres: trim, minúsculas, sin acentos, espacios colapsados. */
+function nombreNormalizado(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Título de una fila de variante. En el admin muchas variantes únicas se
+ * llaman igual que su producto; "Postales – Postales" en Commerce Manager se
+ * ve duplicado, así que el sufijo solo va cuando la variante aporta nombre.
+ * `variante` (→ pattern del canal) SÍ conserva siempre el nombre crudo.
+ */
+function nombreConVariante(producto: string, variante: string): string {
+  if (nombreNormalizado(producto) === nombreNormalizado(variante)) return producto;
+  return `${producto} – ${variante}`;
+}
+
 function urlProducto(p: ProductoFeedApi): string {
   // Todos los productos públicos traen slug; si faltara, la ficha también
   // resuelve por uuid (redirige 308 al slug).
@@ -141,7 +162,7 @@ export function construirCatalogo(productos: ProductoFeedApi[]): Catalogo {
     }
 
     for (const v of variaciones) {
-      const nombre = `${p.nombre} – ${v.nombre}`;
+      const nombre = nombreConVariante(p.nombre, v.nombre);
       // El API ya hereda la foto de la principal cuando la variante no trae
       // una propia; si aun así no hay foto, la fila queda fuera.
       const imagen = limpia(v.imagen_url);
