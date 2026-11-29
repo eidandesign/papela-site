@@ -1,4 +1,10 @@
 import type { ArticuloCatalogo } from "./catalogo";
+// Tag que saca un producto del feed de Meta (lo captura el dueño en el admin).
+// Vive en lib/tags-internos.ts: la MISMA constante que usa lib/colecciones.ts
+// para no mostrarlo como colección en el sitio. Se re-exporta por conveniencia.
+// (Extensión .ts: los tests corren con node --test, ver lib/feed/catalogo.ts.)
+import { TAG_SIN_META, esTagInterno } from "../tags-internos.ts";
+export { TAG_SIN_META };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Adaptador del catálogo normalizado (lib/feed/catalogo.ts) a filas del
@@ -33,9 +39,6 @@ export const ENCABEZADOS_META = [
   "product_type",
   "pattern",
 ] as const;
-
-/** Tag que saca un producto del feed de Meta (lo captura el dueño en el admin). */
-export const TAG_SIN_META = "sin-meta";
 
 const MARCA_FALLBACK = "Papela Atelier";
 const TITULO_MAX = 150;
@@ -74,7 +77,7 @@ export function descripcionFallback(nombre: string): string {
 }
 
 function tagsUtiles(a: ArticuloCatalogo): string[] {
-  return a.tags.filter((t) => t !== TAG_SIN_META);
+  return a.tags.filter((t) => !esTagInterno(t));
 }
 
 function categoriaGoogle(a: ArticuloCatalogo): string {
@@ -120,7 +123,8 @@ export interface FilasMeta {
 
 /** Mapea el catálogo completo, aplicando la exclusión por `sin-meta`. */
 export function filasMeta(articulos: ArticuloCatalogo[]): FilasMeta {
-  const dentro = articulos.filter((a) => !a.tags.includes(TAG_SIN_META));
+  // Comparación normalizada ("Sin-Meta " cuenta), igual que lib/colecciones.ts.
+  const dentro = articulos.filter((a) => !a.tags.some(esTagInterno));
   return {
     filas: dentro.map(filaMeta),
     excluidosSinMeta: articulos.length - dentro.length,
