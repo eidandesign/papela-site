@@ -11,6 +11,7 @@ import AddToCartButton from "./AddToCartButton";
 import { waProductoTexto } from "@/lib/whatsapp";
 import WhatsAppLink from "./WhatsAppLink";
 import useDialogo from "./useDialogo";
+import useViewContent from "./useViewContent";
 
 export default function ProductDrawer() {
   const [mounted, setMounted] = useState(false);
@@ -43,6 +44,20 @@ export default function ProductDrawer() {
   // Escape, foco inicial/restaurado e inert fuera del panel (useDialogo).
   // El scroll lo maneja el efecto de arriba (convive con CartDrawer).
   useDialogo({ abierto: isOpen, onClose: close, panelRef, raizRef });
+
+  // ViewContent del Pixel al abrir (el drawer es la vía principal de ver un
+  // producto): mismas reglas que la ficha — uuid del producto, product_group
+  // si tiene variantes. Cerrado (product null) resetea; reabrir vuelve a contar.
+  useViewContent(
+    product
+      ? {
+          id: product.id,
+          nombre: product.nombre,
+          precio: product.precio,
+          tieneVariantes: (product.variaciones?.length ?? 0) > 0,
+        }
+      : null,
+  );
 
   if (!mounted) return null;
 

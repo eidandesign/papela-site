@@ -5,10 +5,37 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { getProductoBySlugOrId } from "@/lib/productos";
 import { SITE_URL } from "@/lib/site";
 import AddToCartButton from "@/components/site/AddToCartButton";
+import ViewContentTracker from "@/components/site/ViewContentTracker";
 import { waProductoTexto } from "@/lib/whatsapp";
 import WhatsAppLink from "@/components/site/WhatsAppLink";
+import type { ProductoFeedApi } from "@/lib/feed/catalogo";
+import { logger } from "@/lib/logger";
 
 export const revalidate = 60;
+
+/**
+ * ¿El producto tiene variantes? Decide el content_type del ViewContent
+ * ("product_group" vs "product", ver lib/analitica-meta.ts). La consulta
+ * directa a Supabase de esta ficha no trae `atributos`, así que se pregunta
+ * al MISMO API público del admin que alimenta el feed de Meta — la fuente de
+ * verdad de cómo quedó agrupado el catálogo. Si el API no responde se asume
+ * simple: el evento sale igual y a lo sumo no empata un grupo.
+ */
+async function tieneVariantes(productoId: string): Promise<boolean> {
+  try {
+    const res = await fetch("https://admin.papela-atelier.com/api/public/productos", {
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { productos?: ProductoFeedApi[] };
+    const producto = (data.productos ?? []).find((p) => p.id === productoId);
+    return (producto?.variaciones?.length ?? 0) > 0;
+  } catch (error) {
+    logger.error("ficha: no se pudo leer el catálogo público para ViewContent", { productoId }, error);
+    return false;
+  }
+}
 
 export async function generateMetadata({
   params,
@@ -61,6 +88,7 @@ export default async function ProductoPage({
   }
 
   const enStock = producto.stock > 0;
+  const conVariantes = await tieneVariantes(producto.id);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -87,6 +115,12 @@ export default async function ProductoPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+      <ViewContentTracker
+        id={producto.id}
+        nombre={producto.nombre}
+        precio={producto.precio}
+        tieneVariantes={conVariantes}
       />
 
       <Link
