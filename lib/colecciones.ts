@@ -1,4 +1,7 @@
 import type { ProductoPublico } from "./productos-publicos";
+// Con extensión .ts: tests/colecciones.test.ts corre este módulo con
+// `node --test` (type stripping), que no resuelve imports sin extensión.
+import { esTagInterno } from "./tags-internos.ts";
 
 // Orden preferido de colecciones (igual que el home); el resto va después.
 export const ORDEN_COLECCIONES = ["libretas", "favoritos"];
@@ -54,7 +57,10 @@ export function seccionesPorColeccion(productos: ProductoPublico[]): SeccionCole
   const porColeccion = new Map<string, ProductoPublico[]>();
   const sinColeccion: ProductoPublico[] = [];
   for (const p of productos) {
-    const tags = p.tags ?? [];
+    // Los tags internos (sin-meta…) no son colecciones: se ignoran al agrupar,
+    // así que un producto cuyo ÚNICO tag sea interno cae en "Más productos"
+    // (sigue a la venta) y /productos/coleccion/sin-meta no existe (404).
+    const tags = (p.tags ?? []).filter((t) => !esTagInterno(t));
     if (tags.length === 0) {
       sinColeccion.push(p);
       continue;

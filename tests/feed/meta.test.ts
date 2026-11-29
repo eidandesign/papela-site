@@ -173,6 +173,12 @@ test("tag sin-meta: el artículo queda fuera del feed por completo", () => {
   assert.equal(filas[0][0], "11111111-1111-4111-8111-111111111111");
 });
 
+test("la exclusión del feed también es normalizada: 'Sin-Meta ' cuenta", () => {
+  const { filas, excluidosSinMeta } = filasMeta([articulo({ tags: ["Sin-Meta "] })]);
+  assert.equal(filas.length, 0);
+  assert.equal(excluidosSinMeta, 1);
+});
+
 test("sin-meta jamás se usa como product_type ni para la categoría", () => {
   // Un artículo con sin-meta no entra al feed, pero filaMeta tampoco debe
   // usar el tag si se mapeara directo.
