@@ -60,12 +60,21 @@ export function pushDataLayer(evento: string, datos?: Record<string, unknown>) {
 
 export function track<E extends EventoSitio>(evento: E, datos: EventosSitio[E]) {
   pushDataLayer(evento, datos as Record<string, unknown>);
+  pixelDeEvento(evento, datos);
+}
 
+/**
+ * Réplica de un evento del sitio al Pixel, SIN pasar por el dataLayer.
+ * Devuelve false SOLO cuando fbq aún no carga (el snippet es afterInteractive
+ * y puede llegar después de un efecto): el llamador puede reintentar sin
+ * duplicar el lado GA4. Cualquier otro caso cuenta como atendido.
+ */
+export function pixelDeEvento<E extends EventoSitio>(evento: E, datos: EventosSitio[E]): boolean {
   const pixel = PIXEL[evento];
-  if (!pixel || typeof window === "undefined") return;
+  if (!pixel || typeof window === "undefined") return true;
   try {
     const w = window as Ventana;
-    if (typeof w.fbq !== "function") return;
+    if (typeof w.fbq !== "function") return false;
     const d = datos as Record<string, unknown>;
     const params: Record<string, unknown> = {};
     if (typeof d.value === "number") params.value = d.value;
@@ -89,6 +98,7 @@ export function track<E extends EventoSitio>(evento: E, datos: EventosSitio[E]) 
   } catch {
     // idem
   }
+  return true;
 }
 
 /**

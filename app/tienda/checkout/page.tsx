@@ -236,8 +236,13 @@ export default function CheckoutPage() {
       }
       const data = await res.json();
       // Ids del catálogo de Meta por renglón del carrito (uuid de la variante
-      // cuando la hay); el value sigue siendo el total del servidor.
-      irACheckout(data.checkoutUrl, "producto", { ...data.analitica, ...parametrosCarritoMeta(items) });
+      // cuando la hay); el value sigue siendo el total del servidor. Solo con
+      // `analitica` presente: sin value no vale la pena un InitiateCheckout.
+      irACheckout(
+        data.checkoutUrl,
+        "producto",
+        data.analitica ? { ...data.analitica, ...parametrosCarritoMeta(items) } : undefined,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error inesperado");
       setLoading(false);

@@ -60,6 +60,28 @@ export interface LineaCarritoMeta {
  * `num_items` = unidades totales. El `value` no se calcula aquí: viene del
  * servidor (total autoritativo, con envío).
  */
+/**
+ * Renglones guardados en `tienda_pedidos.items` (jsonb, sin garantía de forma)
+ * → líneas para parametrosCarritoMeta. Un renglón sin productoId, con cantidad
+ * no entera (< 1) o sin precio numérico se descarta en silencio.
+ */
+export function lineasDePedido(items: unknown): LineaCarritoMeta[] {
+  if (!Array.isArray(items)) return [];
+  return (items as Record<string, unknown>[]).flatMap((i) => {
+    const cantidad = Number(i?.cantidad);
+    const precio = Number(i?.precio_unitario);
+    if (typeof i?.productoId !== "string" || !Number.isInteger(cantidad) || cantidad < 1 || !Number.isFinite(precio)) {
+      return [];
+    }
+    return [{
+      productoId: i.productoId,
+      variacionId: typeof i.variacionId === "string" ? i.variacionId : null,
+      cantidad,
+      precio,
+    }];
+  });
+}
+
 export function parametrosCarritoMeta(lineas: LineaCarritoMeta[]): ParametrosCatalogoMeta {
   const contents = lineas.map((l) => ({
     id: l.variacionId || l.productoId,

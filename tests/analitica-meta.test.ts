@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parametrosCarritoMeta, parametrosProductoMeta } from "../lib/analitica-meta.ts";
+import { lineasDePedido, parametrosCarritoMeta, parametrosProductoMeta } from "../lib/analitica-meta.ts";
 
 const PRODUCTO = "11111111-1111-4111-8111-111111111111";
 const PRODUCTO_2 = "22222222-2222-4222-8222-222222222222";
@@ -77,4 +77,43 @@ test("content_ids sin duplicados aunque se repita un renglón", () => {
 test("variacionId null o vacío cae al uuid del producto", () => {
   const p = parametrosCarritoMeta([{ productoId: PRODUCTO, variacionId: null, cantidad: 1, precio: 50 }]);
   assert.deepEqual(p.content_ids, [PRODUCTO]);
+});
+
+// ── lineasDePedido (items jsonb de tienda_pedidos → líneas) ──────────────────
+
+test("lineasDePedido: renglón simple y renglón de variante", () => {
+  const lineas = lineasDePedido([
+    { productoId: PRODUCTO, nombre: "Libreta flores", cantidad: 2, precio_unitario: 249 },
+    { productoId: PRODUCTO_2, variacionId: VARIANTE, variacionNombre: "Rosas", cantidad: 1, precio_unitario: 120 },
+  ]);
+  assert.deepEqual(lineas, [
+    { productoId: PRODUCTO, variacionId: null, cantidad: 2, precio: 249 },
+    { productoId: PRODUCTO_2, variacionId: VARIANTE, cantidad: 1, precio: 120 },
+  ]);
+  // Encadenado con parametrosCarritoMeta: la variante aporta SU uuid.
+  assert.deepEqual(parametrosCarritoMeta(lineas).content_ids, [PRODUCTO, VARIANTE]);
+});
+
+test("lineasDePedido: item sin variacionId (o con variacionId raro) usa el producto", () => {
+  const lineas = lineasDePedido([
+    { productoId: PRODUCTO, cantidad: 1, precio_unitario: 80 },
+    { productoId: PRODUCTO_2, variacionId: 42, cantidad: 1, precio_unitario: 90 },
+  ]);
+  assert.equal(lineas.length, 2);
+  assert.equal(lineas[0].variacionId, null);
+  assert.equal(lineas[1].variacionId, null);
+});
+
+test("lineasDePedido: descarta renglones malformados y lo que no es arreglo", () => {
+  assert.deepEqual(lineasDePedido(null), []);
+  assert.deepEqual(lineasDePedido("x"), []);
+  const lineas = lineasDePedido([
+    { cantidad: 1, precio_unitario: 80 }, // sin productoId
+    { productoId: PRODUCTO, cantidad: 0, precio_unitario: 80 }, // cantidad < 1
+    { productoId: PRODUCTO, cantidad: 1.5, precio_unitario: 80 }, // no entera
+    { productoId: PRODUCTO, cantidad: 1 }, // sin precio
+    { productoId: PRODUCTO, cantidad: 1, precio_unitario: 80 }, // válido
+  ]);
+  assert.equal(lineas.length, 1);
+  assert.deepEqual(lineas[0], { productoId: PRODUCTO, variacionId: null, cantidad: 1, precio: 80 });
 });

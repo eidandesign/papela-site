@@ -10,7 +10,7 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import { MercadoPagoConfig, Payment } from "mercadopago";
 import type { ItemCategory } from "@/lib/analitica";
-import { parametrosCarritoMeta, type ParametrosCatalogoMeta } from "@/lib/analitica-meta";
+import { lineasDePedido, parametrosCarritoMeta, type ParametrosCatalogoMeta } from "@/lib/analitica-meta";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
@@ -98,20 +98,8 @@ async function contenidosDelPedido(externalReference: string): Promise<Parametro
       .select("items")
       .eq("external_reference", externalReference)
       .single();
-    if (error || !Array.isArray(data?.items)) return null;
-    const lineas = (data.items as Record<string, unknown>[]).flatMap((i) => {
-      const cantidad = Number(i?.cantidad);
-      const precio = Number(i?.precio_unitario);
-      if (typeof i?.productoId !== "string" || !Number.isInteger(cantidad) || cantidad < 1 || !Number.isFinite(precio)) {
-        return [];
-      }
-      return [{
-        productoId: i.productoId,
-        variacionId: typeof i.variacionId === "string" ? i.variacionId : null,
-        cantidad,
-        precio,
-      }];
-    });
+    if (error || !data) return null;
+    const lineas = lineasDePedido(data.items);
     return lineas.length > 0 ? parametrosCarritoMeta(lineas) : null;
   } catch (error) {
     logger.error("analitica: no se pudieron leer los renglones del pedido para Purchase", { externalReference }, error);
