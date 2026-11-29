@@ -59,6 +59,44 @@ test("producto con variantes → 1 artículo por variante, agrupado por el produ
   assert.equal(vang.stock, 0);
 });
 
+test("variante llamada igual que el producto: sin sufijo, pattern intacto", () => {
+  const { articulos } = construirCatalogo([
+    producto({
+      nombre: "Postales",
+      variaciones: [
+        { id: "aaaa7777-7777-4777-8777-777777777777", nombre: "Postales", precio: 90, stock: 1, imagen_url: FOTO },
+      ],
+    }),
+  ]);
+  assert.equal(articulos[0].nombre, "Postales");
+  assert.equal(articulos[0].variante, "Postales"); // → pattern del canal
+});
+
+test("igualdad normalizada: capitalización, espacios dobles y acentos no cuentan", () => {
+  const { articulos } = construirCatalogo([
+    producto({
+      nombre: "Ilustración Sun",
+      variaciones: [
+        { id: "bbbb8888-8888-4888-8888-888888888888", nombre: "  ilustracion  SUN ", precio: 90, stock: 1, imagen_url: FOTO },
+      ],
+    }),
+  ]);
+  assert.equal(articulos[0].nombre, "Ilustración Sun");
+  assert.equal(articulos[0].variante, "  ilustracion  SUN ");
+});
+
+test("variante con nombre distinto sí lleva el sufijo", () => {
+  const { articulos } = construirCatalogo([
+    producto({
+      nombre: "Cuaderno con separadores",
+      variaciones: [
+        { id: "cccc9999-9999-4999-8999-999999999999", nombre: "Libreta con separadores", precio: 90, stock: 1, imagen_url: FOTO },
+      ],
+    }),
+  ]);
+  assert.equal(articulos[0].nombre, "Cuaderno con separadores – Libreta con separadores");
+});
+
 test("variante sin foto propia usa la heredada que ya resolvió el API", () => {
   // El API entrega imagen_url ya heredada de la principal cuando la variante
   // no tiene foto propia; el catálogo la toma tal cual.
