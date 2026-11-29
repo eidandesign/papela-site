@@ -10,6 +10,8 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import { MercadoPagoConfig, Payment } from "mercadopago";
 import type { ItemCategory } from "@/lib/analitica";
+import { parametrosCarritoMeta, type ParametrosCatalogoMeta } from "@/lib/analitica-meta";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
 export type DatosCompra = {
@@ -19,6 +21,14 @@ export type DatosCompra = {
   item_name: string;
   item_category: ItemCategory;
 };
+
+/**
+ * Purchase del navegador con los ids del catálogo de Meta: solo los pedidos de
+ * tienda los traen (talleres y clases no están en el catálogo). OJO: el
+ * `purchase` del webhook (enviarPurchaseServidor, GA4 Measurement Protocol)
+ * sigue usando DatosCompra a secas — GA4 no entiende estos parámetros.
+ */
+export type DatosCompraMeta = DatosCompra & Partial<ParametrosCatalogoMeta>;
 
 type PagoMP = Awaited<ReturnType<Payment["get"]>>;
 
@@ -51,16 +61,60 @@ export function datosCompra(pago: PagoMP): DatosCompra | null {
 export async function compraAprobada(
   searchParams: Record<string, string | string[] | undefined>,
   categoria: ItemCategory,
-): Promise<DatosCompra | null> {
+): Promise<DatosCompraMeta | null> {
   const paymentId = typeof searchParams.payment_id === "string" ? searchParams.payment_id : null;
   if (!paymentId || !/^\d+$/.test(paymentId) || searchParams.status !== "approved") return null;
   try {
     const mp = new MercadoPagoConfig({ accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN! });
     const pago = await new Payment(mp).get({ id: paymentId });
     const datos = datosCompra(pago);
-    return datos && datos.item_category === categoria ? datos : null;
+    if (!datos || datos.item_category !== categoria) return null;
+    if (datos.item_category === "producto" && pago.external_reference) {
+      const contenidos = await contenidosDelPedido(pago.external_reference);
+      if (contenidos) return { ...datos, ...contenidos };
+    }
+    return datos;
   } catch (error) {
     logger.error("analitica: no se pudo leer el pago para purchase", { paymentId }, error);
+    return null;
+  }
+}
+
+/**
+ * content_ids/contents del Purchase de tienda. El pago de MercadoPago trae los
+ * items con id = uuid del PRODUCTO (así arma la preferencia el checkout), pero
+ * el catálogo de Meta identifica cada variante por SU uuid — por eso se leen
+ * los renglones guardados en `tienda_pedidos` (items jsonb con variacionId),
+ * con la referencia que viene del pago verificado, no de la URL. Lectura con
+ * service role (la tabla es "service only"); cualquier fallo → sin ids, el
+ * Purchase sale igual.
+ */
+async function contenidosDelPedido(externalReference: string): Promise<ParametrosCatalogoMeta | null> {
+  if (!externalReference.startsWith("tienda:")) return null;
+  try {
+    const supabase = createAdminClient();
+    const { data, error } = await supabase
+      .from("tienda_pedidos")
+      .select("items")
+      .eq("external_reference", externalReference)
+      .single();
+    if (error || !Array.isArray(data?.items)) return null;
+    const lineas = (data.items as Record<string, unknown>[]).flatMap((i) => {
+      const cantidad = Number(i?.cantidad);
+      const precio = Number(i?.precio_unitario);
+      if (typeof i?.productoId !== "string" || !Number.isInteger(cantidad) || cantidad < 1 || !Number.isFinite(precio)) {
+        return [];
+      }
+      return [{
+        productoId: i.productoId,
+        variacionId: typeof i.variacionId === "string" ? i.variacionId : null,
+        cantidad,
+        precio,
+      }];
+    });
+    return lineas.length > 0 ? parametrosCarritoMeta(lineas) : null;
+  } catch (error) {
+    logger.error("analitica: no se pudieron leer los renglones del pedido para Purchase", { externalReference }, error);
     return null;
   }
 }

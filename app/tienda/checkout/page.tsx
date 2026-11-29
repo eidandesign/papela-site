@@ -18,6 +18,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useCartStore, COSTO_ENVIO, cartKey, type TipoEnvio } from "@/lib/stores/cartStore";
 import { irACheckout } from "@/lib/analitica";
+import { parametrosCarritoMeta } from "@/lib/analitica-meta";
 import ConsentimientoPrivacidad from "@/components/site/ConsentimientoPrivacidad";
 import MarcoCheckout from "@/components/site/checkout/MarcoCheckout";
 import CartDrawer from "@/components/site/CartDrawer";
@@ -234,7 +235,9 @@ export default function CheckoutPage() {
         throw new Error((data as { error?: string }).error ?? "Error al crear el pago");
       }
       const data = await res.json();
-      irACheckout(data.checkoutUrl, "producto", data.analitica);
+      // Ids del catálogo de Meta por renglón del carrito (uuid de la variante
+      // cuando la hay); el value sigue siendo el total del servidor.
+      irACheckout(data.checkoutUrl, "producto", { ...data.analitica, ...parametrosCarritoMeta(items) });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error inesperado");
       setLoading(false);
