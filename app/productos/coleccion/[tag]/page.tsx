@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 import { getProductosPublicos } from "@/lib/productos-publicos";
 import { seccionesPorColeccion } from "@/lib/colecciones";
-import ProductCard from "@/components/site/ProductCard";
+import ColeccionGrid from "@/components/site/ColeccionGrid";
 
 export const revalidate = 60;
 
@@ -66,12 +66,8 @@ export default async function ColeccionPage({
         )}
       </div>
 
-      {/* ── Grid de productos (sin scroll horizontal) ── */}
-      <div className="w-[90%] mx-auto grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-x-4 md:gap-x-8 gap-y-10">
-        {seccion.productos.map((p) => (
-          <ProductCard key={p.id} producto={p} variant="catalog" fullWidth />
-        ))}
-      </div>
+      {/* ── Filtro por ocasión (si hay 2+) y grid de productos ── */}
+      <ColeccionGrid productos={seccion.productos} />
     </div>
   );
 }

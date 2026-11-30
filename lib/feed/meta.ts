@@ -4,6 +4,7 @@ import type { ArticuloCatalogo } from "./catalogo";
 // para no mostrarlo como colección en el sitio. Se re-exporta por conveniencia.
 // (Extensión .ts: los tests corren con node --test, ver lib/feed/catalogo.ts.)
 import { TAG_SIN_META, esTagInterno } from "../tags-internos.ts";
+import { esTagOcasion } from "../ocasiones.ts";
 export { TAG_SIN_META };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -77,7 +78,8 @@ export function descripcionFallback(nombre: string): string {
 }
 
 function tagsUtiles(a: ArticuloCatalogo): string[] {
-  return a.tags.filter((t) => !esTagInterno(t));
+  // Ni internos ni ocasiones: product_type y categoría salen de la colección.
+  return a.tags.filter((t) => !esTagInterno(t) && !esTagOcasion(t));
 }
 
 function categoriaGoogle(a: ArticuloCatalogo): string {
