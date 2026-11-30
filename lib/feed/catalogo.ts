@@ -1,6 +1,8 @@
 // Con extensión .ts a propósito: los tests corren con `node --test` (type
 // stripping nativo de Node), que no resuelve imports sin extensión.
 import { SITE_URL } from "../site.ts";
+// Meta no acepta WebP con seguridad: el feed manda la gemela JPEG.
+import { jpegParaTerceros } from "../imagen-terceros.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Modelo de catálogo normalizado para feeds de producto.
@@ -123,7 +125,9 @@ function articuloBase(p: ProductoFeedApi) {
 }
 
 function imagenesExtra(p: ProductoFeedApi, imagen: string): string[] {
-  return (p.imagenes ?? []).filter((u) => limpia(u) !== null && u !== imagen);
+  return (p.imagenes ?? [])
+    .map((u) => jpegParaTerceros(limpia(u)))
+    .filter((u): u is string => u !== null && u !== imagen);
 }
 
 /**
@@ -147,7 +151,7 @@ export function construirCatalogo(productos: ProductoFeedApi[]): Catalogo {
     const variaciones = p.variaciones ?? [];
 
     if (variaciones.length === 0) {
-      const imagen = limpia(p.imagen_url);
+      const imagen = jpegParaTerceros(limpia(p.imagen_url));
       if (!imagen) {
         sinFoto.push(p.nombre);
         continue;
@@ -171,7 +175,7 @@ export function construirCatalogo(productos: ProductoFeedApi[]): Catalogo {
       const nombre = nombreConVariante(p.nombre, v.nombre);
       // El API ya hereda la foto de la principal cuando la variante no trae
       // una propia; si aun así no hay foto, la fila queda fuera.
-      const imagen = limpia(v.imagen_url);
+      const imagen = jpegParaTerceros(limpia(v.imagen_url));
       if (!imagen) {
         sinFoto.push(nombre);
         continue;

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeftIcon, ArrowRightIcon } from "@heroicons/react/24/solid";
 import { getTalleres, type Taller } from "@/lib/talleres";
+import { jpegParaTerceros } from "@/lib/imagen-terceros";
 import TallerDescripcion from "@/components/site/TallerDescripcion";
 import TalleresGallery from "@/components/site/TalleresGallery";
 
@@ -57,7 +58,7 @@ export async function generateMetadata({
     openGraph: {
       title: `${taller.titulo} — Taller en Puebla`,
       description: descripcion,
-      images: taller.imagen_url ? [{ url: taller.imagen_url, alt: taller.titulo }] : undefined,
+      images: taller.imagen_url ? [{ url: jpegParaTerceros(taller.imagen_url), alt: taller.titulo }] : undefined,
     },
   };
 }
@@ -88,7 +89,7 @@ export default async function TallerDetallePage({
           : {}),
         eventStatus: "https://schema.org/EventScheduled",
         eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-        image: taller.imagen_url ?? undefined,
+        image: jpegParaTerceros(taller.imagen_url) ?? undefined,
         inLanguage: "es-MX",
         location: {
           "@type": "Place",

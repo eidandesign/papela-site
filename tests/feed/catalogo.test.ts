@@ -186,3 +186,12 @@ test("lo que se vende por metro no entra al feed (precio por metro, no por artí
   assert.equal(articulos[0].nombre, "Libreta flores");
   assert.equal(sinFoto.length, 0);
 });
+
+test("fotos WebP del admin: el feed manda su gemela JPEG", () => {
+  const B = "https://qrrqptkcgezposfmkvqy.supabase.co/storage/v1/object/public/producto-imagenes";
+  const { articulos } = construirCatalogo([
+    producto({ imagen_url: B + "/1796068728000-aa11.webp", imagenes: [B + "/1796068728000-aa11.webp", B + "/1796068728001-bb22.webp"] }),
+  ]);
+  assert.equal(articulos[0].imagen, B + "/1796068728000-aa11.jpg");
+  assert.deepEqual(articulos[0].imagenesExtra, [B + "/1796068728001-bb22.jpg"]);
+});

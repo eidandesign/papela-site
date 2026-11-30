@@ -5,6 +5,7 @@ import { getProductoBySlugOrId } from "@/lib/productos";
 import { getProductoPublico } from "@/lib/productos-publicos";
 import { esPorMetro, sufijoPrecio } from "@/lib/unidad";
 import { fotosDe } from "@/lib/fotos";
+import { jpegParaTerceros } from "@/lib/imagen-terceros";
 import GaleriaFicha from "@/components/site/GaleriaFicha";
 import { SITE_URL } from "@/lib/site";
 import AddToCartButton from "@/components/site/AddToCartButton";
@@ -67,8 +68,9 @@ export async function generateMetadata({
       title: `${producto.nombre} — Papela Atelier`,
       description: desc,
       url,
+      // Vista previa de links: la gemela JPEG si la foto es WebP.
       images: producto.imagen_url
-        ? [{ url: producto.imagen_url, alt: producto.nombre }]
+        ? [{ url: jpegParaTerceros(producto.imagen_url), alt: producto.nombre }]
         : undefined,
     },
   };
@@ -105,7 +107,7 @@ export default async function ProductoPage({
     "@type": "Product",
     name: producto.nombre,
     description: producto.descripcion ?? undefined,
-    image: producto.imagen_url ?? undefined,
+    image: jpegParaTerceros(producto.imagen_url) ?? undefined,
     category: producto.categoria ?? undefined,
     brand: { "@type": "Brand", name: "Papela Atelier" },
     offers: {

@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { gaClientId } from "@/lib/ga4";
 import { rateLimit, getClientIp } from "@/lib/rateLimit";
 import { expiracionPreferencia } from "@/lib/mercadopago";
+import { jpegParaTerceros } from "@/lib/imagen-terceros";
 import { existenciasEnLinea, FILTRO_VENTA_EN_LINEA, tituloEnPago, unidadVenta, type ProductoVenta } from "@/lib/tienda-venta";
 
 const client = new MercadoPagoConfig({
@@ -218,7 +219,7 @@ export async function POST(req: NextRequest) {
         quantity: item.cantidad,
         unit_price: precioUnitario,
         currency_id: "MXN",
-        ...(prod.imagen_url ? { picture_url: prod.imagen_url } : {}),
+        ...(prod.imagen_url ? { picture_url: jpegParaTerceros(prod.imagen_url) } : {}),
       });
       orderItems.push({
         productoId: prod.id,
