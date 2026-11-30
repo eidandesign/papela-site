@@ -31,6 +31,7 @@ export const DESCRIPCIONES_COLECCION: Record<string, string> = {
   sacapuntas: "Pequeños detalles que hacen la diferencia",
   stickers: "Para decorar tus libretas, tu laptop y tu mundo",
   otros: "Cositas que nos encantan",
+  "bolsas-y-cajas-de-regalo": "Bolsas y cajas para que tu regalo llegue listo",
   "papel-para-envolver": "Papel decorativo para envolver tus regalos, por metro o por pliego",
   "mas-productos": "Más cositas bonitas por descubrir",
 };
