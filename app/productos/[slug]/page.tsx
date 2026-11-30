@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getProductoBySlugOrId } from "@/lib/productos";
 import { getProductoPublico } from "@/lib/productos-publicos";
 import { esPorMetro, sufijoPrecio } from "@/lib/unidad";
+import { fotosDe } from "@/lib/fotos";
+import GaleriaFicha from "@/components/site/GaleriaFicha";
 import { SITE_URL } from "@/lib/site";
 import AddToCartButton from "@/components/site/AddToCartButton";
 import ViewContentTracker from "@/components/site/ViewContentTracker";
@@ -140,21 +141,11 @@ export default async function ProductoPage({
       </Link>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 items-start">
-        {/* Image */}
-        <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[var(--color-cremita-2)]">
-          {producto.imagen_url ? (
-            <Image
-              src={producto.imagen_url}
-              alt={producto.nombre}
-              fill
-              sizes="(max-width: 768px) 90vw, 45vw"
-              className="object-cover"
-              priority
-            />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-[var(--color-cremita)] to-[var(--color-cremita-2)]" />
-          )}
-        </div>
+        {/* Fotos: la portada y, si hay más, miniaturas para verlas */}
+        <GaleriaFicha
+          fotos={fotosDe({ imagen_url: producto.imagen_url, imagenes: publico?.imagenes ?? null })}
+          nombre={producto.nombre}
+        />
 
         {/* Details */}
         <div className="flex flex-col">

@@ -8,6 +8,8 @@ import { XMarkIcon } from "@heroicons/react/24/solid";
 import { useProductDrawerStore } from "@/lib/stores/productDrawerStore";
 import { useCartStore } from "@/lib/stores/cartStore";
 import AddToCartButton from "./AddToCartButton";
+import MiniaturasFotos from "./MiniaturasFotos";
+import { fotosDe } from "@/lib/fotos";
 import { esPorMetro, sufijoPrecio } from "@/lib/unidad";
 import { waProductoTexto } from "@/lib/whatsapp";
 import WhatsAppLink from "./WhatsAppLink";
@@ -19,6 +21,9 @@ export default function ProductDrawer() {
   // Selección del usuario ligada al producto: si cambia el producto, la
   // selección guardada deja de aplicar y cae a la primera variación.
   const [seleccion, setSeleccion] = useState<{ productId: string; varId: string } | null>(null);
+  // Foto elegida en la galería (productos sin variaciones con 2+ fotos); igual
+  // que la selección, ligada al producto para que otro producto abra en la portada.
+  const [foto, setFoto] = useState<{ productId: string; idx: number } | null>(null);
   const { product, close } = useProductDrawerStore();
   const isOpen = product !== null;
   const panelRef = useRef<HTMLElement>(null);
@@ -68,7 +73,10 @@ export default function ProductDrawer() {
   const selectedVarId =
     seleccion && seleccion.productId === product?.id ? seleccion.varId : variaciones[0]?.id ?? null;
   const selectedVar = variaciones.find((v) => v.id === selectedVarId) ?? null;
-  const dispImagen = selectedVar?.imagen_url ?? product?.imagen_url ?? null;
+  // Sin variaciones, la galería del producto (portada + demás fotos).
+  const fotos = variaciones.length === 0 && product ? fotosDe(product) : [];
+  const fotoIdx = foto && foto.productId === product?.id && foto.idx < fotos.length ? foto.idx : 0;
+  const dispImagen = selectedVar?.imagen_url ?? fotos[fotoIdx] ?? product?.imagen_url ?? null;
   const dispPrecio = selectedVar?.precio ?? product?.precio ?? 0;
   const dispStock = selectedVar?.stock ?? product?.stock ?? 0;
   const dispColor = selectedVar?.color ?? product?.color ?? null;
@@ -147,6 +155,16 @@ export default function ProductDrawer() {
                   </p>
                 )}
               </div>
+
+              {/* Fotos del producto (sin variaciones, con 2+ fotos) */}
+              {fotos.length > 1 && (
+                <MiniaturasFotos
+                  fotos={fotos}
+                  activa={fotoIdx}
+                  onElegir={(idx) => product && setFoto({ productId: product.id, idx })}
+                  nombre={product.nombre}
+                />
+              )}
 
               {/* Variaciones — thumbnails (solo en stock) */}
               {variaciones.length > 0 && (

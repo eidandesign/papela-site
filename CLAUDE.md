@@ -158,6 +158,7 @@ To add a new carousel: call `getProductosPorColeccion("nueva-coleccion")` and ta
 - La ficha `/productos/<slug>` toma unidad y existencias de `getProductoPublico()` (API público), porque su consulta anónima no ve `atributos`. La policy anónima de `productos` incluye lo etiquetado `en-linea` (migración del admin `20261130_productos_en_linea.sql`).
 - Checkout: `lib/tienda-venta.ts` (`FILTRO_VENTA_EN_LINEA`, `existenciasEnLinea`, `tituloEnPago` → "Papel Cuy (por metro)" en MercadoPago; probado en `tests/tienda-venta.test.ts`). El item del pedido lleva `unidad: "metro"`; el webhook descuenta METROS (las funciones de stock de la base lo resuelven solas).
 - El feed de Meta deja fuera lo que es por metro (`construirCatalogo`) y solo `sin-meta` excluye por tag (`filasMeta`): `en-linea` no saca del feed.
+- **Galería de fotos** (nov-2026): si un producto sin variaciones tiene 2+ fotos (`imagen_url` + `imagenes`, orden de `fotosDe()` en `lib/fotos.ts`), el `ProductDrawer` y la ficha (`GaleriaFicha`) muestran miniaturas (`MiniaturasFotos`) para cambiar la foto grande. Con variaciones mandan las fotos de las variaciones. Los papeles para envolver usan de portada el regalo envuelto y de segunda foto el papel en detalle.
 - `ADMIN_API_URL` (opcional) apunta `lib/productos-publicos.ts` a un admin local para probar; en producción no se define.
 
 ## Feed de catálogo de Meta (`/feed/meta.csv`)
