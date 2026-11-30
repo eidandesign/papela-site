@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existenciasEnLinea, FILTRO_VENTA_EN_LINEA, tituloEnPago, unidadVenta } from "../lib/tienda-venta.ts";
 
-test("se vende en línea la Tienda y lo etiquetado en-linea", () => {
-  assert.equal(FILTRO_VENTA_EN_LINEA, "categoria.eq.Tienda,tags.cs.{en-linea}");
+test("solo lo etiquetado en-linea se vende en línea", () => {
+  assert.equal(FILTRO_VENTA_EN_LINEA, "tags.cs.{en-linea}");
 });
 
 test("por metro: existencias = metros enteros", () => {

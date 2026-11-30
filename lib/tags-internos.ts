@@ -15,9 +15,9 @@
 export const TAG_SIN_META = "sin-meta";
 
 /**
- * Producto del inventario del admin (Papelería, Mercería…) que también se
- * vende en línea. El API público ya lo incluye en el catálogo y el checkout lo
- * acepta; aquí solo se oculta como colección.
+ * El producto se muestra en la tienda en línea (cualquier categoría; lo prende
+ * el interruptor del admin). El API público y el checkout filtran por él; aquí
+ * solo se oculta como colección.
  */
 export const TAG_EN_LINEA = "en-linea";
 

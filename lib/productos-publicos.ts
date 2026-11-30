@@ -4,8 +4,8 @@ import { unidadDe } from "./unidad";
 // ADMIN_API_URL solo para probar en local contra un admin de desarrollo.
 const ADMIN_API = process.env.ADMIN_API_URL || "https://admin.papela-atelier.com/api/public/productos";
 
-// La API pública del admin devuelve lo que se vende en línea (categoría Tienda
-// y productos del inventario con el tag interno `en-linea`) con su array de
+// La API pública del admin devuelve lo que se muestra en la tienda en línea
+// (productos con el tag interno `en-linea`, de cualquier categoría) con su array de
 // `tags` (la colección). Por metro: `unidad: "metro"` y `stock` en metros enteros.
 export type ProductoPublico = Producto & { tags?: string[] };
 

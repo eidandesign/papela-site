@@ -9,11 +9,12 @@ import type { UnidadVenta } from "./unidad.ts";
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Filtro de PostgREST de lo que se vende en línea: la categoría Tienda y los
- * productos del inventario con el tag interno `en-linea`. Es la misma regla
- * del API público del admin (lib/en-linea.ts) y de la policy anónima.
+ * Filtro de PostgREST (para `.or()`) de lo que se vende en línea: los productos
+ * con el tag interno `en-linea`, de cualquier categoría (dic-2026; antes la
+ * categoría Tienda salía siempre). Misma regla que el API público del admin
+ * (lib/en-linea.ts) y la policy anónima de `productos`.
  */
-export const FILTRO_VENTA_EN_LINEA = `categoria.eq.Tienda,tags.cs.{${TAG_EN_LINEA}}`;
+export const FILTRO_VENTA_EN_LINEA = `tags.cs.{${TAG_EN_LINEA}}`;
 
 export interface ProductoVenta {
   stock: number | null;
