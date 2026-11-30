@@ -145,7 +145,10 @@ export default async function ProductoPage({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 items-start">
         {/* Fotos: la portada y, si hay más, miniaturas para verlas */}
         <GaleriaFicha
-          fotos={fotosDe({ imagen_url: producto.imagen_url, imagenes: publico?.imagenes ?? null })}
+          // Todas las fotos de UNA fuente (el API público si vende en línea):
+          // mezclar su caché con la consulta directa dejaba miniaturas rotas
+          // un rato después de cambiar las fotos en el admin.
+          fotos={fotosDe(publico ?? { imagen_url: producto.imagen_url })}
           nombre={producto.nombre}
         />
 

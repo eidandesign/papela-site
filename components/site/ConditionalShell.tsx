@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import SiteNavbar from "./Navbar";
 import SiteFooter from "./Footer";
 import ProductDrawer from "./ProductDrawer";
+import CartDrawer from "./CartDrawer";
 import WhatsAppFloatButton from "./WhatsAppFloatButton";
 import { isMiniSitePath } from "@/lib/mini-sites";
 
@@ -54,6 +55,8 @@ export default function ConditionalShell({ children }: { children: React.ReactNo
       <main className="flex-1">{children}</main>
       <SiteFooter showClubBanner={!pathname?.startsWith("/club-creativo")} />
       <ProductDrawer />
+      {/* Un solo carrito para todo el sitio (ver CartButton). */}
+      <CartDrawer />
       <WhatsAppFloatButton />
     </>
   );

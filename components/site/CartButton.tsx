@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ShoppingBagIcon } from "@heroicons/react/24/solid";
 import { useCartStore } from "@/lib/stores/cartStore";
-import CartDrawer from "./CartDrawer";
 
 export default function CartButton({ color = "rgba(255,255,255,0.9)" }: { color?: string }) {
   const { openCart, totalItems } = useCartStore();
@@ -43,7 +42,11 @@ export default function CartButton({ color = "rgba(255,255,255,0.9)" }: { color?
           </motion.span>
         )}
       </button>
-      <CartDrawer />
+      {/* El CartDrawer NO va aquí: el navbar pinta varios CartButton
+          (escritorio, celular, menú) y cada uno montaba su propio drawer. Con
+          varios abiertos a la vez, el `inert` de useDialogo de cada uno
+          bloqueaba a los demás y el carrito no se podía tocar. Hay UNO solo,
+          en ConditionalShell (y otro en el checkout, que no lleva shell). */}
     </>
   );
 }
