@@ -14,6 +14,8 @@ export type Variacion = {
   imagen_url: string | null;
   color: string | null;
   tamano: string | null;
+  /** Modelo o diseño ("Reno", "Calcetas"): se elige con fotos (lib/opciones.ts). */
+  estilo?: string | null;
   material?: string | null;
   tipo_papel?: string | null;
   gramaje?: string | null;

@@ -10,6 +10,7 @@ import { useCartStore } from "@/lib/stores/cartStore";
 import AddToCartButton from "./AddToCartButton";
 import MiniaturasFotos from "./MiniaturasFotos";
 import { fotosDe } from "@/lib/fotos";
+import { buscarVariacion, ejes, fotoDeModelo, hayCombinacion, modoOpciones } from "@/lib/opciones";
 import { esPorMetro, sufijoPrecio } from "@/lib/unidad";
 import { waProductoTexto } from "@/lib/whatsapp";
 import WhatsAppLink from "./WhatsAppLink";
@@ -73,6 +74,15 @@ export default function ProductDrawer() {
   const selectedVarId =
     seleccion && seleccion.productId === product?.id ? seleccion.varId : variaciones[0]?.id ?? null;
   const selectedVar = variaciones.find((v) => v.id === selectedVarId) ?? null;
+  // Tamaño con chips y modelo con fotos cuando las variaciones los traen (lib/opciones.ts).
+  const modo = modoOpciones(variaciones);
+  const { tamanos, estilos } = ejes(variaciones);
+  const conTamano = modo === "tamano" || modo === "tamano-modelo";
+  const conModelo = modo === "modelo" || modo === "tamano-modelo";
+  const elegir = (tamano: string | null, estilo: string | null) => {
+    const v = buscarVariacion(variaciones, tamano, estilo);
+    if (product && v) setSeleccion({ productId: product.id, varId: v.id });
+  };
   // Sin variaciones, la galería del producto (portada + demás fotos).
   const fotos = variaciones.length === 0 && product ? fotosDe(product) : [];
   const fotoIdx = foto && foto.productId === product?.id && foto.idx < fotos.length ? foto.idx : 0;
@@ -80,7 +90,8 @@ export default function ProductDrawer() {
   const dispPrecio = selectedVar?.precio ?? product?.precio ?? 0;
   const dispStock = selectedVar?.stock ?? product?.stock ?? 0;
   const dispColor = selectedVar?.color ?? product?.color ?? null;
-  const dispMedida = selectedVar?.tamano ?? product?.medida ?? null;
+  // Con chips de tamaño, el tamaño ya se ve arriba: la medida es la del producto.
+  const dispMedida = conTamano ? product?.medida ?? null : selectedVar?.tamano ?? product?.medida ?? null;
   const dispNombreCompleto = selectedVar
     ? `${product?.nombre} · ${selectedVar.nombre}`
     : product?.nombre ?? "";
@@ -166,8 +177,76 @@ export default function ProductDrawer() {
                 />
               )}
 
+              {/* Tamaño: chips */}
+              {conTamano && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[var(--color-muted)]">Tamaño</p>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Tamaño">
+                    {tamanos.map((t) => {
+                      const activa = selectedVar?.tamano?.trim() === t;
+                      const hay = hayCombinacion(variaciones, t, null);
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          aria-pressed={activa}
+                          disabled={!hay}
+                          onClick={() => elegir(t, selectedVar?.estilo ?? null)}
+                          className={`h-10 px-4 rounded-full font-sans text-[14px] font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                            activa
+                              ? "bg-[var(--color-verde)] text-[var(--color-cremita)]"
+                              : "bg-[var(--color-cremita-2)] text-[var(--color-text)] hover:bg-[var(--color-cremita)]"
+                          }`}
+                        >
+                          {t}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Modelo: una foto por diseño */}
+              {conModelo && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[var(--color-muted)]">
+                    Modelo{selectedVar?.estilo ? `: ${selectedVar.estilo}` : ""}
+                  </p>
+                  <div className="flex flex-wrap gap-2.5" role="group" aria-label="Modelo">
+                    {estilos.map((e) => {
+                      const tamanoSel = conTamano ? selectedVar?.tamano ?? null : null;
+                      const activa = selectedVar?.estilo?.trim() === e;
+                      const hay = hayCombinacion(variaciones, tamanoSel, e);
+                      const src = fotoDeModelo(variaciones, e, tamanoSel);
+                      return (
+                        <button
+                          key={e}
+                          type="button"
+                          onClick={() => elegir(tamanoSel, e)}
+                          disabled={!hay}
+                          aria-label={e}
+                          aria-pressed={activa}
+                          title={e}
+                          className={`relative w-16 h-16 rounded-xl overflow-hidden bg-white transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                            activa
+                              ? "ring-2 ring-[var(--color-verde)] ring-offset-2 ring-offset-[var(--color-bg)]"
+                              : "ring-1 ring-[var(--color-border)] hover:ring-[var(--color-verde)]/50"
+                          }`}
+                        >
+                          {src ? (
+                            <Image src={src} alt={e} fill sizes="64px" className="object-contain" />
+                          ) : (
+                            <span className="absolute inset-0 flex items-center justify-center text-[10px] text-center text-[var(--color-muted)] px-1">{e}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Variaciones — thumbnails (solo en stock) */}
-              {variaciones.length > 0 && (
+              {modo === "fotos" && variaciones.length > 0 && (
                 <div className="flex flex-col gap-2">
                   <p className="text-xs font-semibold uppercase tracking-widest text-[var(--color-muted)]">
                     Opciones{selectedVar ? `: ${selectedVar.nombre}` : ""}
