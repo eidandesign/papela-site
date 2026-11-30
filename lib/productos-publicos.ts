@@ -1,9 +1,12 @@
 import type { Producto, Variacion } from "./productos";
+import { unidadDe } from "./unidad";
 
-const ADMIN_API = "https://admin.papela-atelier.com/api/public/productos";
+// ADMIN_API_URL solo para probar en local contra un admin de desarrollo.
+const ADMIN_API = process.env.ADMIN_API_URL || "https://admin.papela-atelier.com/api/public/productos";
 
-// La API pública del admin devuelve los productos del catálogo público
-// (categoria = "Tienda") con su array de `tags` (la colección).
+// La API pública del admin devuelve lo que se vende en línea (categoría Tienda
+// y productos del inventario con el tag interno `en-linea`) con su array de
+// `tags` (la colección). Por metro: `unidad: "metro"` y `stock` en metros enteros.
 export type ProductoPublico = Producto & { tags?: string[] };
 
 // Shape crudo que devuelve la API pública del admin.
@@ -20,6 +23,7 @@ interface ProductoApi {
   imagenes?: string[];
   tags?: string[];
   tamano?: string | null;
+  unidad?: string | null;
   variaciones?: (Variacion & { stock: number })[] | null;
 }
 
@@ -48,6 +52,7 @@ function normalizar(p: ProductoApi): ProductoPublico {
     precio_min: p.precio_min,
     precio_max: p.precio_max,
     tags: p.tags,
+    unidad: unidadDe(p.unidad),
   };
 }
 
@@ -90,4 +95,15 @@ export async function getProductosPublicos(): Promise<ProductoPublico[]> {
   } catch {
     return [];
   }
+}
+
+/**
+ * Un producto tal como lo vende la tienda en línea (unidad y existencias del
+ * API público), o null si no se vende en línea o está agotado. La ficha
+ * /productos/<slug> lo usa porque su consulta directa a Supabase no ve los
+ * atributos (ahí vive la unidad, junto al costo).
+ */
+export async function getProductoPublico(id: string): Promise<ProductoPublico | null> {
+  const productos = await getProductosPublicos();
+  return productos.find((p) => p.id === id) ?? null;
 }

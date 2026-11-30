@@ -15,6 +15,9 @@ export interface CartItem {
   // Variación elegida (opcional). Una variación es una línea distinta del carrito.
   variacionId?: string | null;
   variacionNombre?: string | null;
+  // "metro": `precio` es por metro y `cantidad` son metros (lib/unidad.ts).
+  // El checkout no confía en este dato: la unidad sale de la base.
+  unidad?: "metro" | null;
 }
 
 export type TipoEnvio = "recoger" | "envio";

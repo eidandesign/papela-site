@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getProductoBySlugOrId } from "@/lib/productos";
+import { getProductoPublico } from "@/lib/productos-publicos";
+import { esPorMetro, sufijoPrecio } from "@/lib/unidad";
 import { SITE_URL } from "@/lib/site";
 import AddToCartButton from "@/components/site/AddToCartButton";
 import ViewContentTracker from "@/components/site/ViewContentTracker";
@@ -87,7 +89,14 @@ export default async function ProductoPage({
     permanentRedirect(`/productos/${producto.slug}`);
   }
 
-  const enStock = producto.stock > 0;
+  // Unidad y existencias como las vende la tienda en línea: la consulta
+  // directa no ve los atributos, y por metro `stock` es un espejo redondeado
+  // (19.5 m → 20) que ofrecería un metro que no existe.
+  const publico = await getProductoPublico(producto.id);
+  const unidad = publico?.unidad ?? null;
+  const porMetro = esPorMetro(unidad);
+  const stock = porMetro ? publico?.stock ?? 0 : producto.stock;
+  const enStock = stock > 0;
   const conVariantes = await tieneVariantes(producto.id);
 
   const jsonLd = {
@@ -158,7 +167,7 @@ export default async function ProductoPage({
             {producto.nombre}
           </h1>
           <p className="font-sans text-2xl text-[var(--color-verde)] mb-6">
-            ${producto.precio.toLocaleString()} MXN
+            ${producto.precio.toLocaleString()} MXN{sufijoPrecio(unidad)}
           </p>
 
           {producto.descripcion && (
@@ -185,7 +194,11 @@ export default async function ProductoPage({
           )}
 
           <p className="text-sm text-[var(--color-muted)] mb-6">
-            {enStock ? "✓ Disponible" : "Por el momento agotado"}
+            {!enStock
+              ? "Por el momento agotado"
+              : porMetro
+                ? `✓ Se vende por metro · quedan ${stock} m`
+                : "✓ Disponible"}
           </p>
 
           <div className="flex flex-wrap gap-3">
@@ -194,7 +207,8 @@ export default async function ProductoPage({
               nombre={producto.nombre}
               precio={producto.precio}
               imagenUrl={producto.imagen_url ?? null}
-              stock={producto.stock}
+              stock={stock}
+              unidad={unidad}
             />
             <WhatsAppLink
               ubicacion="ficha_producto"

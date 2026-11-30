@@ -152,6 +152,14 @@ GET https://admin.papela-atelier.com/api/public/productos?coleccion=favoritos
 
 To add a new carousel: call `getProductosPorColeccion("nueva-coleccion")` and tag products in the admin with that string.
 
+## Venta por metro en línea (nov-2026)
+- El admin manda en su API público lo que se vende en línea: la Tienda **y** productos del inventario con el tag interno `en-linea` (`TAG_EN_LINEA` en `lib/tags-internos.ts`: no es colección). Cada producto trae `unidad` (`"metro"` | `null`). Primer uso: papeles para envolver (colección "papel para envolver", `/productos/coleccion/papel-para-envolver`).
+- **Por metro** = `precio` es el del metro y la cantidad del carrito son **metros enteros**; `stock` del API ya son metros enteros. Todo el texto sale de `lib/unidad.ts` (`sufijoPrecio` → "$40 MXN / m", `cantidadTexto` → "3 m", `precioUnitarioTexto` → "$40 el metro"; probado en `tests/unidad.test.ts`). Lo usan `ProductCard`, `QuickAddButton` (el + suma 1 m), `ProductDrawer`, `AddToCartButton` ("Agregar 1 metro"), `CartDrawer`, el resumen del checkout y la ficha. `CartItem.unidad` es solo para pintar: el checkout decide la unidad con la fila de la base.
+- La ficha `/productos/<slug>` toma unidad y existencias de `getProductoPublico()` (API público), porque su consulta anónima no ve `atributos`. La policy anónima de `productos` incluye lo etiquetado `en-linea` (migración del admin `20261130_productos_en_linea.sql`).
+- Checkout: `lib/tienda-venta.ts` (`FILTRO_VENTA_EN_LINEA`, `existenciasEnLinea`, `tituloEnPago` → "Papel Cuy (por metro)" en MercadoPago; probado en `tests/tienda-venta.test.ts`). El item del pedido lleva `unidad: "metro"`; el webhook descuenta METROS (las funciones de stock de la base lo resuelven solas).
+- El feed de Meta deja fuera lo que es por metro (`construirCatalogo`) y solo `sin-meta` excluye por tag (`filasMeta`): `en-linea` no saca del feed.
+- `ADMIN_API_URL` (opcional) apunta `lib/productos-publicos.ts` a un admin local para probar; en producción no se define.
+
 ## Feed de catálogo de Meta (`/feed/meta.csv`)
 CSV para la tienda de Instagram/Facebook (Meta lo lee cada hora; Fase 3 lo conecta en el Business Manager). Route `app/feed/meta.csv/route.ts` (ISR 900 s + `Cache-Control s-maxage=900, swr=3600`): solo orquesta fetch → dominio → `text/csv`. Si el API del admin falla o el catálogo queda vacío, la route LANZA (nunca un CSV vacío con 200: Meta lo tomaría como catálogo vacío; con ISR el throw conserva el feed anterior).
 - **Fuente**: `GET admin.papela-atelier.com/api/public/productos` SIN filtrar por stock — a diferencia de `lib/productos-publicos.ts` (que filtra agotados a propósito para el sitio y NO se toca), el feed lleva los agotados como `out of stock` y nunca borra filas (retargeting/etiquetas viejas). `marca` llega `undefined` hasta que se deployee el PR #2 del admin (se trata como null → fallback "Papela Atelier").
@@ -254,7 +262,7 @@ const [libretas, favoritos, igPosts] = await Promise.all([
 
 ## Seguridad (refuerzo nov-2026)
 Detalle en `papela-admin/docs/SEGURIDAD-2026-11-15.md`; reglas en `SECURITY.md`.
-- **Checkout de tienda**: precio y nombre de la variación salen de `atributos.variaciones` en la base (una variación puede costar distinto que la principal); solo productos `categoria = Tienda`, sin borrados ni por metro; un producto con variaciones exige `variacionId`; cuerpo máximo 20 KB y dirección saneada (`saneaDireccion`).
+- **Checkout de tienda**: precio y nombre de la variación salen de `atributos.variaciones` en la base (una variación puede costar distinto que la principal); solo lo que se vende en línea (`categoria = Tienda` o tag interno `en-linea`, `FILTRO_VENTA_EN_LINEA` en `lib/tienda-venta.ts`), sin borrados; lo que es por metro se cobra por metros enteros contra `atributos.metros_disponibles` (`existenciasEnLinea`), nunca contra el espejo `stock`; un producto con variaciones exige `variacionId`; cuerpo máximo 20 KB y dirección saneada (`saneaDireccion`).
 - **`/w?to=`**: además del patrón, se compara el origen del destino (`/.//otro.com` se normaliza a otro sitio).
 - **Sin GTM ni Pixel en `/club/<token>` y `/cotizacion/<token>`** (`SIN_ANALITICA` en `AnalyticsScripts.tsx`): la URL es la credencial. Los `track()` de esas páginas no llegan a GA4.
 - **Webhook**: el id firmado en la URL debe ser el del cuerpo; otra moneda no se procesa; una referencia que no es de taller, tienda ni un uuid de horario se ignora con 200 (cobros de la cuenta hechos fuera del sitio).

@@ -124,7 +124,8 @@ export interface FilasMeta {
 /** Mapea el catálogo completo, aplicando la exclusión por `sin-meta`. */
 export function filasMeta(articulos: ArticuloCatalogo[]): FilasMeta {
   // Comparación normalizada ("Sin-Meta " cuenta), igual que lib/colecciones.ts.
-  const dentro = articulos.filter((a) => !a.tags.some(esTagInterno));
+  // Solo `sin-meta` saca del feed: otros tags internos (en-linea) no.
+  const dentro = articulos.filter((a) => !a.tags.some((t) => t.trim().toLowerCase() === TAG_SIN_META));
   return {
     filas: dentro.map(filaMeta),
     excluidosSinMeta: articulos.length - dentro.length,

@@ -44,6 +44,8 @@ export interface ProductoFeedApi {
   tags?: string[];
   /** Aún no desplegado en el admin: puede llegar undefined (= sin marca). */
   marca?: string | null;
+  /** "metro": el precio es por metro (papeles en rollo). No va a los feeds. */
+  unidad?: "metro" | null;
   variaciones?: VariacionFeedApi[] | null;
 }
 
@@ -131,12 +133,16 @@ function imagenesExtra(p: ProductoFeedApi, imagen: string): string[] {
  *   variante, grupoId = uuid del producto).
  * - Una fila sin foto queda fuera y se reporta en `sinFoto`.
  * - Los agotados se conservan (disponible = false).
+ * - Lo que se vende por metro queda fuera (precio por metro, no por artículo).
  */
 export function construirCatalogo(productos: ProductoFeedApi[]): Catalogo {
   const articulos: ArticuloCatalogo[] = [];
   const sinFoto: string[] = [];
 
   for (const p of productos) {
+    // Lo que se vende por metro no entra: en Instagram/Facebook "$40" se lee
+    // como el precio del artículo completo, y Meta no maneja precio por unidad.
+    if (p.unidad === "metro") continue;
     const base = articuloBase(p);
     const variaciones = p.variaciones ?? [];
 

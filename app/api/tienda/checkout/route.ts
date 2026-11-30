@@ -8,6 +8,7 @@ import { logger } from "@/lib/logger";
 import { gaClientId } from "@/lib/ga4";
 import { rateLimit, getClientIp } from "@/lib/rateLimit";
 import { expiracionPreferencia } from "@/lib/mercadopago";
+import { existenciasEnLinea, FILTRO_VENTA_EN_LINEA, tituloEnPago, unidadVenta, type ProductoVenta } from "@/lib/tienda-venta";
 
 const client = new MercadoPagoConfig({
   accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN!,
@@ -100,9 +101,10 @@ export async function POST(req: NextRequest) {
       .from("productos")
       .select("id, nombre, precio, stock, imagen_url, atributos")
       .in("id", ids)
-      // Solo lo que la tienda en línea vende: nada de inventario de mostrador
-      // (Papelería, Mercería…) ni productos en la papelera.
-      .eq("categoria", "Tienda")
+      // Solo lo que la tienda en línea vende: la categoría Tienda y el
+      // inventario marcado `en-linea` (papeles por metro). Nada más del
+      // mostrador ni productos en la papelera.
+      .or(FILTRO_VENTA_EN_LINEA)
       .is("deleted_at", null);
 
     if (dbError || !productos) {
@@ -127,9 +129,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Producto no encontrado" }, { status: 404 });
       }
       const attrs = prod.atributos as { unidad_venta?: string; variaciones?: unknown[] } | null;
-      // Lo que se vende por metro solo se despacha en mostrador.
-      if (attrs?.unidad_venta === "metro") {
-        return NextResponse.json({ error: `No disponible en línea: ${prod.nombre}` }, { status: 409 });
+      // Por metro: la cantidad son metros enteros (sin variaciones). La
+      // existencia se mide en metros (lib/tienda-venta.ts), no en `stock`.
+      const porMetro = unidadVenta(prod as ProductoVenta) === "metro";
+      if (porMetro && items.some((i) => i.productoId === productoId && i.variacionId)) {
+        return NextResponse.json({ error: `Variación inválida: ${prod.nombre}` }, { status: 400 });
       }
       // Con variaciones, el stock y el precio viven en cada una: la línea debe decir cuál.
       if (
@@ -139,8 +143,11 @@ export async function POST(req: NextRequest) {
       ) {
         return NextResponse.json({ error: `Elige una opción de: ${prod.nombre}` }, { status: 400 });
       }
-      if (prod.stock < cantidadTotal) {
-        return NextResponse.json({ error: `Stock insuficiente para: ${prod.nombre}` }, { status: 409 });
+      if (existenciasEnLinea(prod as ProductoVenta) < cantidadTotal) {
+        return NextResponse.json(
+          { error: porMetro ? `No quedan tantos metros de: ${prod.nombre}` : `Stock insuficiente para: ${prod.nombre}` },
+          { status: 409 },
+        );
       }
     }
 
@@ -187,6 +194,8 @@ export async function POST(req: NextRequest) {
       precio_unitario: number;
       variacionId?: string | null;
       variacionNombre?: string | null;
+      // "metro": `cantidad` son metros (el admin lo muestra como "3 m").
+      unidad?: "metro" | null;
     }[] = [];
 
     for (const item of items) {
@@ -202,9 +211,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `No disponible en línea: ${prod.nombre}` }, { status: 409 });
       }
       const nombreCompleto = variacionNombre ? `${prod.nombre} · ${variacionNombre}` : prod.nombre;
+      const unidad = unidadVenta(prod as ProductoVenta);
       mpItems.push({
         id: prod.id,
-        title: nombreCompleto,
+        title: tituloEnPago(nombreCompleto, unidad),
         quantity: item.cantidad,
         unit_price: precioUnitario,
         currency_id: "MXN",
@@ -217,6 +227,7 @@ export async function POST(req: NextRequest) {
         precio_unitario: precioUnitario,
         variacionId: v ? v.id : null,
         variacionNombre,
+        unidad,
       });
     }
 

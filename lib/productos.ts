@@ -1,4 +1,5 @@
 import { createPublicClient } from "./supabase/public";
+import type { UnidadVenta } from "./unidad";
 import { logger } from "./logger";
 
 /**
@@ -36,6 +37,8 @@ export type Producto = {
   imagenes?: string[];
   precio_min?: number;
   precio_max?: number;
+  /** "metro": `precio` es por metro y se compra en metros enteros (lib/unidad.ts). */
+  unidad?: UnidadVenta;
 };
 
 export async function getProductos(categoria?: string, limit?: number): Promise<Producto[]> {

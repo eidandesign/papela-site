@@ -186,3 +186,11 @@ test("sin-meta jamás se usa como product_type ni para la categoría", () => {
   assert.equal(o.product_type, "");
   assert.equal(o.google_product_category, "");
 });
+
+test("solo sin-meta saca del feed: el tag interno en-linea no", () => {
+  const { filas, excluidosSinMeta } = filasMeta([articulo({ tags: ["libretas", "en-linea"] })]);
+  assert.equal(filas.length, 1);
+  assert.equal(excluidosSinMeta, 0);
+  // Y tampoco se usa como product_type.
+  assert.equal(comoObjeto(articulo({ tags: ["en-linea", "libretas"] })).product_type, "libretas");
+});

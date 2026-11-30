@@ -8,6 +8,7 @@ import { XMarkIcon } from "@heroicons/react/24/solid";
 import { useProductDrawerStore } from "@/lib/stores/productDrawerStore";
 import { useCartStore } from "@/lib/stores/cartStore";
 import AddToCartButton from "./AddToCartButton";
+import { esPorMetro, sufijoPrecio } from "@/lib/unidad";
 import { waProductoTexto } from "@/lib/whatsapp";
 import WhatsAppLink from "./WhatsAppLink";
 import useDialogo from "./useDialogo";
@@ -138,8 +139,13 @@ export default function ProductDrawer() {
                   {product.nombre}
                 </h2>
                 <p className="font-sans text-2xl text-[var(--color-verde)] mt-2">
-                  ${dispPrecio.toLocaleString()} MXN
+                  ${dispPrecio.toLocaleString()} MXN{sufijoPrecio(product.unidad)}
                 </p>
+                {esPorMetro(product.unidad) && (
+                  <p className="font-sans text-sm text-[var(--color-muted)] mt-1">
+                    Se vende por metro: cada toque agrega 1 m del rollo.
+                  </p>
+                )}
               </div>
 
               {/* Variaciones — thumbnails (solo en stock) */}
@@ -237,6 +243,7 @@ export default function ProductDrawer() {
                 stock={dispStock}
                 variacionId={selectedVar?.id ?? null}
                 variacionNombre={selectedVar?.nombre ?? null}
+                unidad={product.unidad ?? null}
                 fullWidth
               />
             </div>

@@ -17,6 +17,7 @@ import {
   TruckIcon,
 } from "@heroicons/react/24/outline";
 import { useCartStore, COSTO_ENVIO, cartKey, type TipoEnvio } from "@/lib/stores/cartStore";
+import { cantidadTexto, esPorMetro, precioUnitarioTexto } from "@/lib/unidad";
 import { irACheckout } from "@/lib/analitica";
 import { parametrosCarritoMeta } from "@/lib/analitica-meta";
 import ConsentimientoPrivacidad from "@/components/site/ConsentimientoPrivacidad";
@@ -113,8 +114,8 @@ function ResumenItems() {
                 <Image src={item.imagenUrl} alt={item.nombre} fill sizes="56px" className="object-cover" />
               )}
             </div>
-            <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[var(--color-verde)] text-[var(--color-cremita)] text-[10px] font-bold flex items-center justify-center" aria-label={`Cantidad: ${item.cantidad}`}>
-              {item.cantidad}
+            <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[var(--color-verde)] text-[var(--color-cremita)] text-[10px] font-bold flex items-center justify-center" aria-label={`Cantidad: ${cantidadTexto(item.cantidad, item.unidad)}`}>
+              {cantidadTexto(item.cantidad, item.unidad)}
             </span>
           </div>
           <div className="flex-1 min-w-0">
@@ -122,8 +123,8 @@ function ResumenItems() {
             {item.variacionNombre && (
               <p className="font-sans text-xs text-[var(--color-muted)] mt-0.5 truncate">{item.variacionNombre}</p>
             )}
-            {item.cantidad > 1 && (
-              <p className="font-sans text-xs text-[var(--color-muted)] mt-0.5">${item.precio.toLocaleString()} c/u</p>
+            {(item.cantidad > 1 || esPorMetro(item.unidad)) && (
+              <p className="font-sans text-xs text-[var(--color-muted)] mt-0.5">{precioUnitarioTexto(item.precio, item.unidad)}</p>
             )}
           </div>
           <p className="font-sans text-sm font-medium text-[var(--color-text)] flex-shrink-0">

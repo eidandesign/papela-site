@@ -14,7 +14,14 @@
  */
 export const TAG_SIN_META = "sin-meta";
 
-export const TAGS_INTERNOS = [TAG_SIN_META];
+/**
+ * Producto del inventario del admin (Papelería, Mercería…) que también se
+ * vende en línea. El API público ya lo incluye en el catálogo y el checkout lo
+ * acepta; aquí solo se oculta como colección.
+ */
+export const TAG_EN_LINEA = "en-linea";
+
+export const TAGS_INTERNOS = [TAG_SIN_META, TAG_EN_LINEA];
 
 /** Compara normalizado: "Sin-Meta " cuenta como sin-meta. */
 export function esTagInterno(tag: string): boolean {

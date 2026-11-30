@@ -7,6 +7,7 @@ import QuickAddButton from "./QuickAddButton";
 import { useCartStore } from "@/lib/stores/cartStore";
 import { useProductDrawerStore } from "@/lib/stores/productDrawerStore";
 import type { Producto } from "@/lib/productos";
+import { sufijoPrecio } from "@/lib/unidad";
 
 export default function ProductCard({
   producto,
@@ -87,18 +88,19 @@ export default function ProductCard({
             precio={precio}
             imagenUrl={imagen_url}
             stock={stock}
+            unidad={producto.unidad ?? null}
           />
         )}
       </div>
       {isCatalog ? (
         <>
           <p className="font-serif text-[18px] leading-[24px] text-[var(--color-muted)]">{nombre}</p>
-          <p className="text-[14px] text-[var(--color-muted)] mt-0.5">${precio.toLocaleString()} MXN</p>
+          <p className="text-[14px] text-[var(--color-muted)] mt-0.5">${precio.toLocaleString()} MXN{sufijoPrecio(producto.unidad)}</p>
         </>
       ) : (
         <>
           <p className="text-sm font-medium text-[var(--color-text)] leading-tight">{nombre}</p>
-          <p className="text-sm text-[var(--color-muted)] mt-0.5">${precio.toLocaleString()} MXN</p>
+          <p className="text-sm text-[var(--color-muted)] mt-0.5">${precio.toLocaleString()} MXN{sufijoPrecio(producto.unidad)}</p>
         </>
       )}
       {/* Overlay con href real a la ficha (/productos/[id]): da linking interno

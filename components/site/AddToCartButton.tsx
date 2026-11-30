@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ShoppingBagIcon, CheckIcon } from "@heroicons/react/24/solid";
 import { useCartStore, cartKey } from "@/lib/stores/cartStore";
+import { esPorMetro, type UnidadVenta } from "@/lib/unidad";
 
 interface Props {
   productoId: string;
@@ -13,9 +14,11 @@ interface Props {
   fullWidth?: boolean;
   variacionId?: string | null;
   variacionNombre?: string | null;
+  /** "metro": cada toque agrega 1 m y `stock` son metros. */
+  unidad?: UnidadVenta;
 }
 
-export default function AddToCartButton({ productoId, nombre, precio, imagenUrl, stock, fullWidth, variacionId, variacionNombre }: Props) {
+export default function AddToCartButton({ productoId, nombre, precio, imagenUrl, stock, fullWidth, variacionId, variacionNombre, unidad = null }: Props) {
   const [added, setAdded] = useState(false);
   const { items, addItem, openCart } = useCartStore();
 
@@ -25,7 +28,7 @@ export default function AddToCartButton({ productoId, nombre, precio, imagenUrl,
 
   const handleAdd = () => {
     if (atLimit) return;
-    addItem({ productoId, nombre, precio, imagenUrl, stock, variacionId, variacionNombre });
+    addItem({ productoId, nombre, precio, imagenUrl, stock, variacionId, variacionNombre, unidad });
     setAdded(true);
     setTimeout(() => {
       setAdded(false);
@@ -60,7 +63,7 @@ export default function AddToCartButton({ productoId, nombre, precio, imagenUrl,
         ) : (
           <>
             <ShoppingBagIcon className="w-4 h-4" />
-            Agregar al carrito
+            {esPorMetro(unidad) ? "Agregar 1 metro" : "Agregar al carrito"}
           </>
         )}
       </span>

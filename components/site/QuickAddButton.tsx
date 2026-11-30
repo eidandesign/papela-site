@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { PlusIcon, MinusIcon, TrashIcon } from "@heroicons/react/24/solid";
 import { useCartStore, cartKey } from "@/lib/stores/cartStore";
 import { volarAlCarrito } from "@/lib/vuelo-carrito";
+import { esPorMetro, type UnidadVenta } from "@/lib/unidad";
 
 interface Props {
   productoId: string;
@@ -15,12 +16,14 @@ interface Props {
   /** Producto con UNA sola variación: se agrega directo esa variación (nov-2026). */
   variacionId?: string | null;
   variacionNombre?: string | null;
+  /** "metro": el + suma 1 m y el número son metros. */
+  unidad?: UnidadVenta;
 }
 
 /** − (36) + número (24) + + (36). */
 const ANCHO_ABIERTO = 96;
 
-export default function QuickAddButton({ productoId, nombre, precio, imagenUrl, stock, variacionId = null, variacionNombre = null }: Props) {
+export default function QuickAddButton({ productoId, nombre, precio, imagenUrl, stock, variacionId = null, variacionNombre = null, unidad = null }: Props) {
   const { items, addItem, updateCantidad, openCart } = useCartStore();
   const [justAdded, setJustAdded] = useState(false);
 
@@ -29,11 +32,12 @@ export default function QuickAddButton({ productoId, nombre, precio, imagenUrl, 
   const cantidad = cartItem?.cantidad ?? 0;
   const expanded = cantidad > 0;
   const atLimit = cantidad >= stock;
+  const porMetro = esPorMetro(unidad);
 
   if (stock <= 0) return null;
 
   const agrega = (e: React.MouseEvent) => {
-    addItem({ productoId, nombre, precio, imagenUrl, stock, variacionId, variacionNombre });
+    addItem({ productoId, nombre, precio, imagenUrl, stock, variacionId, variacionNombre, unidad });
     volarAlCarrito(e.currentTarget as HTMLElement, imagenUrl);
   };
 
@@ -96,7 +100,7 @@ export default function QuickAddButton({ productoId, nombre, precio, imagenUrl, 
             <button
               type="button"
               onClick={handleMinus}
-              aria-label={cantidad === 1 ? `Quitar del carrito: ${nombre}` : `Quitar uno: ${nombre}`}
+              aria-label={cantidad === 1 ? `Quitar del carrito: ${nombre}` : porMetro ? `Quitar un metro: ${nombre}` : `Quitar uno: ${nombre}`}
               className="w-9 h-9 flex items-center justify-center text-[var(--color-cremita)] active:opacity-70 flex-shrink-0 cursor-pointer"
             >
               <AnimatePresence mode="popLayout" initial={false}>
@@ -117,7 +121,7 @@ export default function QuickAddButton({ productoId, nombre, precio, imagenUrl, 
             <button
               type="button"
               onClick={handleOpenCart}
-              aria-label={`${cantidad} en el carrito — ver carrito`}
+              aria-label={`${cantidad}${porMetro ? (cantidad === 1 ? " metro" : " metros") : ""} en el carrito — ver carrito`}
               className="w-6 h-9 text-center overflow-hidden flex items-center justify-center cursor-pointer"
             >
               <AnimatePresence mode="popLayout" initial={false}>
@@ -138,7 +142,7 @@ export default function QuickAddButton({ productoId, nombre, precio, imagenUrl, 
             <button
               type="button"
               onClick={handlePlus}
-              aria-label={atLimit ? `Sin más existencias de ${nombre}` : `Agregar uno más: ${nombre}`}
+              aria-label={atLimit ? `Sin más existencias de ${nombre}` : porMetro ? `Agregar un metro más: ${nombre}` : `Agregar uno más: ${nombre}`}
               disabled={atLimit}
               className="w-9 h-9 flex items-center justify-center flex-shrink-0 transition-opacity disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
               style={{ color: "var(--color-cremita)" }}
@@ -152,7 +156,7 @@ export default function QuickAddButton({ productoId, nombre, precio, imagenUrl, 
           <motion.button
             key="add"
             type="button"
-            aria-label={`Agregar al carrito: ${nombre}`}
+            aria-label={porMetro ? `Agregar 1 metro al carrito: ${nombre}` : `Agregar al carrito: ${nombre}`}
             onClick={handleAdd}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

@@ -176,3 +176,13 @@ test("imagenesExtra excluye la imagen principal de la fila", () => {
   ]);
   assert.deepEqual(articulos[0].imagenesExtra, [FOTO, FOTO_VAR]);
 });
+
+test("lo que se vende por metro no entra al feed (precio por metro, no por artículo)", () => {
+  const { articulos, sinFoto } = construirCatalogo([
+    producto(),
+    producto({ id: "33333333-3333-4333-8333-333333333333", nombre: "Papel Cuy", unidad: "metro", tags: ["papel para envolver", "en-linea"] }),
+  ]);
+  assert.equal(articulos.length, 1);
+  assert.equal(articulos[0].nombre, "Libreta flores");
+  assert.equal(sinFoto.length, 0);
+});
