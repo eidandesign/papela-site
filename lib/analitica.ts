@@ -6,7 +6,7 @@
 // En GTM una sola etiqueta "GA4 Event" con el nombre {{Event}} cubre todos:
 //   activador ^(pa_|dopa_).*|^(select_item|begin_checkout|generate_lead|purchase)$
 
-import type { ParametrosCatalogoMeta } from "./analitica-meta";
+import { parametrosAgregarMeta, type ParametrosCatalogoMeta } from "./analitica-meta";
 
 export type ItemCategory = "clase" | "taller" | "producto";
 
@@ -116,6 +116,20 @@ export function pixelTrack(evento: string, datos?: Record<string, unknown>): boo
     // La analítica nunca debe romper la página.
   }
   return true;
+}
+
+/**
+ * AddToCart del Pixel con el id del catálogo (lib/analitica-meta.ts). Lo llaman
+ * los botones de agregar SOLO cuando el toque sí agregó algo. Si fbq aún no
+ * carga se pierde ese toque: no se reintenta para no mandarlo tarde o doble.
+ */
+export function pixelAgregarAlCarrito(item: {
+  productoId: string;
+  variacionId?: string | null;
+  nombre: string;
+  precio: number;
+}) {
+  pixelTrack("AddToCart", parametrosAgregarMeta(item));
 }
 
 /**

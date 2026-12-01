@@ -95,3 +95,27 @@ export function parametrosCarritoMeta(lineas: LineaCarritoMeta[]): ParametrosCat
     num_items: contents.reduce((acc, c) => acc + c.quantity, 0),
   };
 }
+
+/**
+ * AddToCart de UN toque al botón de agregar: el renglón del catálogo que entra
+ * al carrito (uuid de la variante si la hay, si no el del producto). Cada toque
+ * agrega 1 unidad (o 1 metro en los productos por metro), así que `value` es
+ * el precio unitario. El tope de stock lo revisa el botón ANTES de llamar:
+ * un toque que no agrega nada no manda evento.
+ */
+export function parametrosAgregarMeta(p: {
+  productoId: string;
+  variacionId?: string | null;
+  nombre: string;
+  precio: number;
+}): ParametrosCatalogoMeta & { content_name: string; value: number; currency: "MXN" } {
+  const id = p.variacionId || p.productoId;
+  return {
+    content_ids: [id],
+    content_type: "product",
+    contents: [{ id, quantity: 1, item_price: p.precio }],
+    content_name: p.nombre,
+    value: p.precio,
+    currency: "MXN",
+  };
+}

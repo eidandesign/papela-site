@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lineasDePedido, parametrosCarritoMeta, parametrosProductoMeta } from "../lib/analitica-meta.ts";
+import { lineasDePedido, parametrosAgregarMeta, parametrosCarritoMeta, parametrosProductoMeta } from "../lib/analitica-meta.ts";
 
 const PRODUCTO = "11111111-1111-4111-8111-111111111111";
 const PRODUCTO_2 = "22222222-2222-4222-8222-222222222222";
@@ -116,4 +116,34 @@ test("lineasDePedido: descarta renglones malformados y lo que no es arreglo", ()
   ]);
   assert.equal(lineas.length, 1);
   assert.deepEqual(lineas[0], { productoId: PRODUCTO, variacionId: null, cantidad: 1, precio: 80 });
+});
+
+// ── AddToCart (un toque al botón de agregar) ─────────────────────────────────
+
+test("AddToCart de producto simple: id del producto, 1 pieza, value = precio", () => {
+  const p = parametrosAgregarMeta({ productoId: PRODUCTO, nombre: "Libreta flores", precio: 249 });
+  assert.deepEqual(p.content_ids, [PRODUCTO]);
+  assert.equal(p.content_type, "product");
+  assert.deepEqual(p.contents, [{ id: PRODUCTO, quantity: 1, item_price: 249 }]);
+  assert.equal(p.value, 249);
+  assert.equal(p.currency, "MXN");
+  assert.equal(p.content_name, "Libreta flores");
+});
+
+test("AddToCart de variante: el id es el de la VARIANTE (su fila del catálogo), no el del producto", () => {
+  const p = parametrosAgregarMeta({ productoId: PRODUCTO, variacionId: VARIANTE, nombre: "Libreta flores", precio: 249 });
+  assert.deepEqual(p.content_ids, [VARIANTE]);
+  assert.equal(p.content_type, "product");
+  assert.equal(p.contents?.[0].id, VARIANTE);
+});
+
+test("AddToCart: variacionId null o vacío cae al id del producto", () => {
+  assert.deepEqual(parametrosAgregarMeta({ productoId: PRODUCTO, variacionId: null, nombre: "x", precio: 1 }).content_ids, [PRODUCTO]);
+  assert.deepEqual(parametrosAgregarMeta({ productoId: PRODUCTO, variacionId: "", nombre: "x", precio: 1 }).content_ids, [PRODUCTO]);
+});
+
+test("AddToCart usa el mismo id que InitiateCheckout para el mismo renglón", () => {
+  const agregar = parametrosAgregarMeta({ productoId: PRODUCTO, variacionId: VARIANTE, nombre: "x", precio: 120 });
+  const checkout = parametrosCarritoMeta([{ productoId: PRODUCTO, variacionId: VARIANTE, cantidad: 1, precio: 120 }]);
+  assert.deepEqual(agregar.content_ids, checkout.content_ids);
 });

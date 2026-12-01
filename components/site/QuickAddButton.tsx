@@ -6,6 +6,7 @@ import { PlusIcon, MinusIcon, TrashIcon } from "@heroicons/react/24/solid";
 import { useCartStore, cartKey } from "@/lib/stores/cartStore";
 import { volarAlCarrito } from "@/lib/vuelo-carrito";
 import { esPorMetro, type UnidadVenta } from "@/lib/unidad";
+import { pixelAgregarAlCarrito } from "@/lib/analitica";
 
 interface Props {
   productoId: string;
@@ -38,6 +39,7 @@ export default function QuickAddButton({ productoId, nombre, precio, imagenUrl, 
 
   const agrega = (e: React.MouseEvent) => {
     addItem({ productoId, nombre, precio, imagenUrl, stock, variacionId, variacionNombre, unidad });
+    pixelAgregarAlCarrito({ productoId, variacionId, nombre, precio });
     volarAlCarrito(e.currentTarget as HTMLElement, imagenUrl);
   };
 
