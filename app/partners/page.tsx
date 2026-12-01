@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import {
-  ArrowDownIcon,
-  BanknotesIcon,
   BuildingStorefrontIcon,
-  ChatBubbleLeftRightIcon,
   ChevronDownIcon,
   HeartIcon,
   MegaphoneIcon,
@@ -12,10 +9,10 @@ import {
 } from "@heroicons/react/24/outline";
 import ScrollReveal from "@/components/site/ScrollReveal";
 import SolicitudPartners from "@/components/site/partners/SolicitudPartners";
-import { CONDICIONES, REGLAMENTO } from "@/lib/creadores/config";
+import { REGLAMENTO } from "@/lib/creadores/config";
 
 // Papela Partners (/partners, nov-2026): landing PÚBLICA del programa de
-// consignación. Seis bloques: Hero → Cómo funciona → Reparto → Por qué Papela
+// consignación. Cinco bloques: Hero → Cómo funciona → Por qué Papela
 // → Reglas (acordeón con las 12 reglas, el único lugar donde aparecen) →
 // Solicitud (escribe en `creadores_postulaciones`). /creadores redirige aquí.
 // Paleta base: verde + cremita + terracota.
@@ -43,16 +40,13 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: TITULO, description: DESCRIPCION, images: [FOTO] },
 };
 
-const C = CONDICIONES;
-
 const PASOS = [
-  { icono: ChatBubbleLeftRightIcon, titulo: "Solicita tu espacio.", texto: "Cuéntanos qué haces y mándanos fotos." },
+  { titulo: "Solicita tu espacio.", texto: "Cuéntanos qué haces y mándanos fotos." },
   {
-    icono: BuildingStorefrontIcon,
     titulo: "Entrega tus piezas.",
     texto: "Las registramos en tu inventario y lo confirmas por WhatsApp.",
   },
-  { icono: BanknotesIcon, titulo: "Vendemos y te pagamos.", texto: "Cada mes, por transferencia." },
+  { titulo: "Vendemos y te pagamos.", texto: "Cada mes, por transferencia." },
 ];
 
 const MOTIVOS = [
@@ -61,9 +55,6 @@ const MOTIVOS = [
   { icono: MegaphoneIcon, texto: "Presencia en Papela News y en la pantalla de la tienda." },
 ];
 
-const EJEMPLO = 200;
-const PARA_TI = (EJEMPLO * C.gananciaCreador) / 100;
-const PARA_PAPELA = EJEMPLO - PARA_TI;
 
 function Cta({ href, children, claro = false }: { href: string; children: React.ReactNode; claro?: boolean }) {
   return (
@@ -71,7 +62,7 @@ function Cta({ href, children, claro = false }: { href: string; children: React.
       href={href}
       className={`group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-full px-7 py-3.5 font-sans text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
         claro
-          ? "bg-[var(--color-cremita)] text-[var(--color-verde)]"
+          ? "bg-[var(--color-cremita)] text-[var(--color-tinta)]"
           : "bg-[var(--color-verde)] text-[var(--color-cremita)]"
       }`}
     >
@@ -80,7 +71,6 @@ function Cta({ href, children, claro = false }: { href: string; children: React.
         className={`absolute inset-0 origin-left scale-x-0 transition-transform duration-500 ease-out group-hover:scale-x-100 ${claro ? "bg-white" : "bg-black/15"}`}
       />
       <span className="relative">{children}</span>
-      <ArrowDownIcon className="relative h-4 w-4 transition-transform duration-300 group-hover:translate-y-0.5" aria-hidden="true" />
     </a>
   );
 }
@@ -109,7 +99,7 @@ export default function PartnersPage() {
       <section
         aria-labelledby="partners-titulo"
         className="relative mt-6 rounded-[32px] md:rounded-[48px] overflow-hidden min-h-[80vh] flex flex-col"
-        style={{ width: "98vw", marginLeft: "1vw", marginRight: "1vw", backgroundColor: "var(--color-verde)" }}
+        style={{ width: "98vw", marginLeft: "1vw", marginRight: "1vw", backgroundColor: "var(--color-tinta)" }}
       >
         <div className="flex-1 flex flex-col items-center justify-center px-6 md:px-20 pt-[140px] md:pt-[180px] pb-16 md:pb-20">
           <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-16 items-center">
@@ -119,7 +109,7 @@ export default function PartnersPage() {
                 id="partners-titulo"
                 className="font-serif italic text-[clamp(2.5rem,5.5vw,5rem)] leading-[1.05] text-[var(--color-cremita)] max-w-xl mb-5 md:mb-6"
               >
-                Tu trabajo merece un rincón creativo
+                Trabajando en equipo es mejor
               </h1>
               <p className="font-sans text-[18px] leading-[26px] text-[var(--color-cremita)]/90 max-w-lg mb-10">
                 Si haces papelería, ilustración, cerámica o piezas hechas a mano, exhibe y vende tus productos en Papela
@@ -152,15 +142,13 @@ export default function PartnersPage() {
           {PASOS.map((paso, i) => (
             <li key={paso.titulo} className="h-full">
               <ScrollReveal delay={i * 0.08} className="h-full">
-                <div className="h-full rounded-[28px] bg-[#FAF8F5] border border-[var(--color-border)] p-7">
-                  <div className="flex items-center justify-between mb-6">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-verde)] text-[var(--color-cremita)]">
-                      <paso.icono className="h-6 w-6" aria-hidden="true" />
-                    </span>
-                    <span className="font-serif italic text-[44px] leading-none text-[var(--color-verde)]/25" aria-hidden="true">
-                      0{i + 1}
-                    </span>
-                  </div>
+                <div className="h-full rounded-[28px] bg-[#FAF8F5] p-7">
+                  <span
+                    className="mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-verde)] font-serif italic text-[24px] leading-none text-[var(--color-cremita)]"
+                    aria-hidden="true"
+                  >
+                    0{i + 1}
+                  </span>
                   <h3 className="font-serif italic text-[24px] leading-tight text-[#403C3C] mb-2">
                     <span className="sr-only">Paso {i + 1}: </span>
                     {paso.titulo}
@@ -173,44 +161,7 @@ export default function PartnersPage() {
         </ol>
       </section>
 
-      {/* 3 · Así se reparte cada venta */}
-      <section aria-labelledby="reparto-titulo" className="w-[90%] mx-auto py-12 md:py-16">
-        <ScrollReveal>
-          <div className="rounded-[32px] md:rounded-[48px] bg-[var(--color-cremita)] px-7 py-12 md:px-16 md:py-16 grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-10 items-center">
-            <div>
-              <p className="label text-[var(--color-terracota)] mb-3">Así se reparte cada venta</p>
-              <h2 id="reparto-titulo" className="font-serif italic text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.05] text-[var(--color-verde)]">
-                Tú pones el precio
-              </h2>
-            </div>
-            <div className="rounded-[28px] bg-white p-6 md:p-8 shadow-[0_24px_48px_-28px_rgba(18,83,92,0.35)]">
-              <div className="flex items-baseline justify-between">
-                <span className="font-sans text-[15px] text-[var(--color-muted)]">Precio de venta</span>
-                <span className="font-serif text-[40px] leading-none text-[#403C3C] tabular-nums">${EJEMPLO}</span>
-              </div>
-              <div className="mt-6 flex h-4 overflow-hidden rounded-full" aria-hidden="true">
-                <span className="bg-[var(--color-verde)]" style={{ width: `${C.gananciaCreador}%` }} />
-                <span className="bg-[var(--color-terracota)]" style={{ width: `${C.comisionPapela}%` }} />
-              </div>
-              <dl className="mt-6 grid grid-cols-2 gap-4">
-                <div className="rounded-2xl bg-[var(--color-verde)] px-5 py-4 text-[var(--color-cremita)]">
-                  <dt className="font-sans text-[14px] opacity-90">Para ti ({C.gananciaCreador}%)</dt>
-                  <dd className="font-serif text-[32px] leading-tight tabular-nums">${PARA_TI}</dd>
-                </div>
-                <div className="rounded-2xl bg-[var(--color-cremita-3)] px-5 py-4 text-[var(--color-terracota)]">
-                  <dt className="font-sans text-[14px]">Para Papela ({C.comisionPapela}%)</dt>
-                  <dd className="font-serif text-[32px] leading-tight tabular-nums">${PARA_PAPELA}</dd>
-                </div>
-              </dl>
-              <p className="sr-only">
-                De una venta de ${EJEMPLO} MXN, ${PARA_TI} son para ti y ${PARA_PAPELA} para Papela.
-              </p>
-            </div>
-          </div>
-        </ScrollReveal>
-      </section>
-
-      {/* 4 · Por qué Papela */}
+      {/* 3 · Por qué Papela */}
       <section aria-labelledby="porque-titulo" className="w-[90%] mx-auto py-12 md:py-16">
         <Encabezado eyebrow="Por qué Papela" titulo="Un lugar que quiere tus piezas tanto como tú." id="porque-titulo" />
         <ul className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -236,7 +187,7 @@ export default function PartnersPage() {
         </ScrollReveal>
       </section>
 
-      {/* 5 · Reglas (único lugar de la página donde aparecen) */}
+      {/* 4 · Reglas (único lugar de la página donde aparecen) */}
       <section
         id="reglas"
         aria-labelledby="reglas-titulo"
@@ -279,7 +230,7 @@ export default function PartnersPage() {
         </div>
       </section>
 
-      {/* 6 · Solicitud */}
+      {/* 5 · Solicitud */}
       <section id="solicitud" aria-labelledby="solicitud-titulo" className="scroll-mt-28 w-[90%] mx-auto py-12 md:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-[0.8fr_1.2fr] gap-10 lg:gap-16">
           <div className="lg:sticky lg:top-32 lg:self-start">
