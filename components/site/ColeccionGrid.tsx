@@ -33,7 +33,9 @@ export default function ColeccionGrid({ productos }: { productos: ProductoPublic
   const visibles = activa ? productos.filter((p) => ocasionesDe(p.tags).includes(activa)) : productos;
   const conFiltro = ocasiones.length >= 2;
 
-  const chip = (slug: string | null, label: string, total: number) => {
+  // Mismo chip que la barra del catálogo: borde verde sin fondo, tinte al
+  // pasar el mouse y relleno verde el elegido; sin conteo (dic-2026, dueño).
+  const chip = (slug: string | null, label: string) => {
     const on = activa === slug;
     return (
       <button
@@ -41,14 +43,13 @@ export default function ColeccionGrid({ productos }: { productos: ProductoPublic
         type="button"
         onClick={() => elegir(slug)}
         aria-pressed={on}
-        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 h-10 font-sans text-[14px] font-medium transition-colors cursor-pointer ${
+        className={`shrink-0 inline-flex items-center rounded-full border-[1.5px] border-[var(--color-verde)] px-4 h-10 font-sans text-[14px] font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-verde)] ${
           on
             ? "bg-[var(--color-verde)] text-[var(--color-cremita)]"
-            : "bg-[var(--color-cremita-2)] text-[var(--color-text)] hover:bg-[var(--color-cremita)]"
+            : "bg-transparent text-[var(--color-verde)] hover:bg-[var(--color-verde)]/10"
         }`}
       >
         {label}
-        <span className={on ? "opacity-80" : "text-[var(--color-muted)]"}>{total}</span>
       </button>
     );
   };
@@ -57,9 +58,9 @@ export default function ColeccionGrid({ productos }: { productos: ProductoPublic
     <>
       {conFiltro && (
         <div className="w-[90%] mx-auto mb-8 -mt-2" role="group" aria-label="Filtrar por ocasión">
-          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-            {chip(null, "Todos", productos.length)}
-            {ocasiones.map((o) => chip(o.slug, o.label, o.total))}
+          <div className="flex gap-2 overflow-x-auto p-0.5 [scrollbar-width:none]">
+            {chip(null, "Todos")}
+            {ocasiones.map((o) => chip(o.slug, o.label))}
           </div>
         </div>
       )}
