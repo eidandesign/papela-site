@@ -33,7 +33,7 @@ export type Postulacion = {
   numProductos: string | null;
   portafolio: string | null;
   fotos: FotoSubida[];
-  sinPromociones: boolean;
+  otrasTiendas: string | null;
 };
 
 const limpio = (v: unknown, max: number) =>
@@ -132,18 +132,23 @@ export function validaPostulacion(
       ok: false,
       error: "Déjanos tu Instagram o la red donde muestras tu trabajo.",
     };
+  const categoria = deLista(b.categoria, CATEGORIAS);
+  if (!categoria) return { ok: false, error: "Elige qué haces." };
   if (descripcion.length < LIMITES.descripcionMin)
-    return { ok: false, error: "Cuéntanos un poco más sobre tu proyecto." };
-  if (b.aceptaPrivacidad !== true)
+    return { ok: false, error: "Cuéntanos un poco más de tus productos." };
+  const precio = limpio(b.precio, LIMITES.precio);
+  if (precio.length < 2)
+    return { ok: false, error: "Escribe tu rango de precios." };
+  const fotos = saneaFotos(b.fotos, b.id);
+  if (fotos.length === 0)
+    return { ok: false, error: "Comparte al menos una foto de tus productos." };
+  // Una sola casilla en /partners: reglamento + aviso de privacidad.
+  if (b.aceptaCondiciones !== true || b.aceptaPrivacidad !== true)
     return {
       ok: false,
-      error: "Necesitamos que aceptes el aviso de privacidad.",
+      error: "Necesitamos que aceptes el reglamento de consignación.",
     };
-  if (b.aceptaCondiciones !== true)
-    return {
-      ok: false,
-      error: "Necesitamos que reconozcas las condiciones del programa.",
-    };
+  const otras = b.vendeEnOtras === true ? limpio(b.otrasTiendas, LIMITES.otrasTiendas) : "";
 
   return {
     ok: true,
@@ -154,13 +159,13 @@ export function validaPostulacion(
       correo,
       whatsapp,
       redes,
-      categoria: deLista(b.categoria, CATEGORIAS),
+      categoria,
       descripcion,
-      precio: limpio(b.precio, LIMITES.precio) || null,
+      precio,
       numProductos: deLista(b.numProductos, CANTIDADES),
       portafolio: saneaUrl(b.portafolio),
-      fotos: saneaFotos(b.fotos, b.id),
-      sinPromociones: b.sinPromociones === true,
+      fotos,
+      otrasTiendas: b.vendeEnOtras === true ? (otras ? `Sí: ${otras}` : "Sí") : b.vendeEnOtras === false ? "No" : null,
     },
   };
 }
@@ -193,7 +198,11 @@ export async function guardarPostulacion(
         acepta_privacidad: true,
         acepta_condiciones: true,
         condiciones_version: CONDICIONES_VERSION,
-        sin_promociones: p.sinPromociones,
+        // Papela Partners: las promociones de Papela (5% por Instagram, Club
+        // Creativo) NO aplican a productos en consignación (regla 2). Desde
+        // nov-2026 la columna dice eso; antes era "no quiero promociones".
+        sin_promociones: true,
+        otras_tiendas: p.otrasTiendas,
       },
       { onConflict: "id", ignoreDuplicates: true },
     )
@@ -303,7 +312,8 @@ export async function avisarPostulacion(p: Postulacion): Promise<void> {
   const proyecto =
     fila("Marca", p.marca) +
     fila("Categoría", p.categoria) +
-    fila("Precio", p.precio) +
+    fila("Rango de precios", p.precio) +
+    fila("¿Vende en otras tiendas?", p.otrasTiendas) +
     fila("Productos", p.numProductos) +
     fila("Descripción", p.descripcion);
   const fotos = ligas
@@ -316,13 +326,13 @@ export async function avisarPostulacion(p: Postulacion): Promise<void> {
       : "";
 
   const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#F0EFEB">
-  <p style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#8C482A;margin:0 0 8px">Creadores en Papela</p>
+  <p style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#8C482A;margin:0 0 8px">Papela Partners</p>
   <h1 style="font-family:Georgia,serif;font-weight:normal;color:#12535C;font-size:28px;margin:0">Nueva postulación: ${esc(p.marca)}</h1>
   <p style="color:#403C3C;font-size:15px;margin:8px 0 0">De ${esc(p.nombre)}. Quedó en estado <strong>Recibida</strong>.</p>
   ${seccion("El proyecto", proyecto)}
   ${seccion("Contacto", datos)}
   ${seccion("Fotos", fotos)}
-  <p style="color:#6E645F;font-size:12px;margin:24px 0 0">Las ligas de las fotos vencen en ${LINK_DIAS} días. Responde este correo para escribirle al creador. Enviar la postulación no implica aceptación.</p>
+  <p style="color:#6E645F;font-size:12px;margin:24px 0 0">Las ligas de las fotos vencen en ${LINK_DIAS} días. Revísala en admin.papela-atelier.com → Papela Partners → Postulaciones. Responde este correo para escribirle al creador.</p>
 </div>`;
 
   try {
@@ -338,7 +348,7 @@ export async function avisarPostulacion(p: Postulacion): Promise<void> {
         to: para,
         ...(copia.length ? { cc: copia } : {}),
         reply_to: p.correo,
-        subject: `Nueva postulación de creador: ${p.marca} · ${p.nombre}`,
+        subject: `Papela Partners: nueva solicitud de ${p.marca} · ${p.nombre}`,
         html,
       }),
     });

@@ -124,8 +124,9 @@ export const SITE_ROOT_SEGMENTS = new Set([
   "club-creativo",
   "colabora", // página privada para maestros (app/colabora/maestros)
   "cotizacion",
-  "creadores", // programa de consignación (app/creadores)
+  "creadores", // redirige a /partners (app/creadores)
   "feed", // feeds de catálogo para canales externos (app/feed/meta.csv)
+  "partners", // Papela Partners: landing y reporte (app/partners)
   "links",
   "mini-site-preview",
   "nosotros",

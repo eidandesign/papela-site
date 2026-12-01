@@ -15,6 +15,7 @@ import {
   ArrowRightIcon,
   ArrowUpTrayIcon,
   CheckIcon,
+  ChevronDownIcon,
   ExclamationCircleIcon,
   XMarkIcon,
 } from "@heroicons/react/24/solid";
@@ -23,41 +24,47 @@ import { createClient } from "@/lib/supabase/client";
 import { track } from "@/lib/analitica";
 import {
   BUCKET_FOTOS,
-  CONDICIONES,
+  CATEGORIAS,
   EMAIL_RE,
   FOTOS,
   LIMITES,
+  WHATSAPP_PAPELA,
   whatsappValido,
   type FotoSubida,
 } from "@/lib/creadores/config";
 
-// Formulario de postulación de Creadores en Papela (/creadores). Las fotos van
-// directo del navegador al bucket PRIVADO `creadores-fotos` con una URL firmada
-// que entrega /api/creadores/foto; el envío final va a /api/creadores/postulacion,
-// que vuelve a validar todo. `id` (uuid por formulario) hace el envío
-// idempotente. Enviar NO es aceptación: el mensaje de éxito lo deja claro.
+// Solicitud de Papela Partners (/partners, bloque 6). Las fotos van directo del
+// navegador al bucket PRIVADO `creadores-fotos` con una URL firmada que entrega
+// /api/creadores/foto; el envío final va a /api/creadores/postulacion, que
+// vuelve a validar todo y guarda en `creadores_postulaciones`. `id` (uuid por
+// formulario) hace el envío idempotente. Al terminar, como en las reservas de
+// clases, un botón avisa a Papela por WhatsApp con el mensaje ya escrito.
 
 type Campo =
   | "nombre"
   | "marca"
-  | "correo"
   | "whatsapp"
+  | "correo"
   | "redes"
+  | "categoria"
   | "descripcion"
-  | "aceptaPrivacidad"
-  | "aceptaCondiciones";
+  | "precio"
+  | "fotos"
+  | "aceptaReglamento";
 type Errores = Partial<Record<Campo, string>>;
 type Foto = FotoSubida & { preview: string };
 
 const ORDEN: Campo[] = [
   "nombre",
   "marca",
-  "correo",
   "whatsapp",
+  "correo",
   "redes",
+  "categoria",
   "descripcion",
-  "aceptaPrivacidad",
-  "aceptaCondiciones",
+  "precio",
+  "fotos",
+  "aceptaReglamento",
 ];
 
 const labelCls = "font-sans text-[14px] font-semibold text-[var(--color-text)]";
@@ -73,7 +80,7 @@ function nuevoId(): string {
       );
 }
 
-export default function PostulacionCreadores() {
+export default function SolicitudPartners() {
   const uid = useId();
   const sinMovimiento = useReducedMotion();
   const [id] = useState(nuevoId);
@@ -86,14 +93,15 @@ export default function PostulacionCreadores() {
     correo: "",
     whatsapp: "",
     redes: "",
+    categoria: "",
     descripcion: "",
     precio: "",
-    portafolio: "",
+    otrasTiendas: "",
     sitio: "", // honeypot
   });
-  const [aceptaPrivacidad, setAceptaPrivacidad] = useState(false);
-  const [aceptaCondiciones, setAceptaCondiciones] = useState(false);
-  const [sinPromociones, setSinPromociones] = useState(false);
+  const [aceptaReglamento, setAceptaReglamento] = useState(false);
+  // "¿Vendes en otras tiendas?" (opcional): null = sin responder.
+  const [vendeEnOtras, setVendeEnOtras] = useState<boolean | null>(null);
   const [errores, setErrores] = useState<Errores>({});
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [subiendo, setSubiendo] = useState(0);
@@ -134,14 +142,16 @@ export default function PostulacionCreadores() {
     if (!whatsappValido(valores.whatsapp))
       e.whatsapp = "Escribe tu WhatsApp a 10 dígitos.";
     if (valores.redes.trim().length < 2)
-      e.redes = "Déjanos tu Instagram o la red donde muestras tu trabajo.";
+      e.redes = "Déjanos el Instagram de tu marca.";
+    if (!valores.categoria) e.categoria = "Elige qué haces.";
     if (valores.descripcion.trim().length < LIMITES.descripcionMin)
       e.descripcion = `Cuéntanos un poco más (mínimo ${LIMITES.descripcionMin} caracteres).`;
-    if (!aceptaPrivacidad)
-      e.aceptaPrivacidad = "Necesitamos que aceptes el aviso de privacidad.";
-    if (!aceptaCondiciones)
-      e.aceptaCondiciones =
-        "Necesitamos que reconozcas las condiciones del programa.";
+    if (valores.precio.trim().length < 2)
+      e.precio = "Escribe tu rango de precios, por ejemplo $80–$350.";
+    if (fotos.length === 0)
+      e.fotos = "Comparte al menos una foto de tus productos.";
+    if (!aceptaReglamento)
+      e.aceptaReglamento = "Necesitamos que aceptes el reglamento de consignación.";
     return e;
   }
 
@@ -180,6 +190,7 @@ export default function PostulacionCreadores() {
           .uploadToSignedUrl(d.path, d.token, f, { contentType: f.type });
         if (error)
           throw new Error("No pudimos subir la foto. Intenta de nuevo.");
+        setErrores((prev) => ({ ...prev, fotos: undefined }));
         setFotos((prev) => [
           ...prev,
           {
@@ -218,7 +229,7 @@ export default function PostulacionCreadores() {
     if (primero) {
       const el = formRef.current?.querySelector<HTMLElement>(
         `[name="${primero}"]`,
-      );
+      ) ?? formRef.current?.querySelector<HTMLElement>(`[data-campo="${primero}"]`);
       el?.focus();
       el?.scrollIntoView({
         behavior: sinMovimiento ? "auto" : "smooth",
@@ -235,38 +246,40 @@ export default function PostulacionCreadores() {
         body: JSON.stringify({
           id,
           ...valores,
+          vendeEnOtras,
           fotos: fotos.map(({ path, nombre, tipo, tamano }) => ({
             path,
             nombre,
             tipo,
             tamano,
           })),
-          aceptaPrivacidad,
-          aceptaCondiciones,
-          sinPromociones,
+          // Una sola casilla: reglamento de consignación + aviso de privacidad.
+          aceptaPrivacidad: aceptaReglamento,
+          aceptaCondiciones: aceptaReglamento,
         }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok)
         throw new Error(
-          d.error ?? "No pudimos enviar tu propuesta. Intenta de nuevo.",
+          d.error ?? "No pudimos enviar tu solicitud. Intenta de nuevo.",
         );
       track("generate_lead", {
-        tipo: "creadores",
-        item_name: "Creadores en Papela",
+        tipo: "partners",
+        item_name: "Papela Partners",
       });
       setEstado("enviado");
     } catch (err) {
       setErrorEnvio(
         err instanceof Error
           ? err.message
-          : "No pudimos enviar tu propuesta. Intenta de nuevo.",
+          : "No pudimos enviar tu solicitud. Intenta de nuevo.",
       );
       setEstado("editando");
     }
   }
 
   if (estado === "enviado") {
+    const aviso = `Hola Papela 🌿 acabo de enviar mi solicitud a Papela Partners: ${valores.marca.trim()} (${valores.nombre.trim()}).`;
     return (
       <motion.div
         ref={exitoRef}
@@ -277,16 +290,24 @@ export default function PostulacionCreadores() {
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className="rounded-[28px] bg-white/80 border border-[var(--color-border)] p-8 md:p-12 text-center outline-none"
       >
-        <span className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-cacao)] text-[var(--color-rosa-papel)]">
+        <span className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-verde)] text-[var(--color-cremita)]">
           <CheckIcon className="h-7 w-7" aria-hidden="true" />
         </span>
         <h3 className="font-serif italic text-[clamp(1.75rem,3vw,2.25rem)] leading-tight text-[#403C3C] mb-4">
-          ¡Gracias por compartir tu creatividad con nosotros!
+          ¡Gracias, papelito! Ya tenemos tu solicitud.
         </h3>
-        <p className="font-sans text-[17px] leading-[26px] text-[var(--color-muted)] max-w-lg mx-auto">
-          Recibimos tu propuesta y nos pondremos en contacto contigo si tu
-          proyecto es seleccionado para continuar el proceso.
+        <p className="font-sans text-[17px] leading-[26px] text-[var(--color-muted)] max-w-lg mx-auto mb-8">
+          La revisamos con calma y te respondemos por WhatsApp en menos de una
+          semana. Si quieres, avísanos que ya la enviaste.
         </p>
+        <a
+          href={`https://wa.me/${WHATSAPP_PAPELA}?text=${encodeURIComponent(aviso)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--color-whatsapp)] px-7 py-3.5 font-sans text-[15px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-whatsapp)]"
+        >
+          Avisar por WhatsApp
+        </a>
       </motion.div>
     );
   }
@@ -365,7 +386,7 @@ export default function PostulacionCreadores() {
 
 
   const casilla = (
-    campo: "aceptaPrivacidad" | "aceptaCondiciones",
+    campo: "aceptaReglamento",
     checked: boolean,
     onChange: (v: boolean) => void,
     contenido: ReactNode,
@@ -438,15 +459,9 @@ export default function PostulacionCreadores() {
             autoComplete: "name",
             max: LIMITES.nombre,
           })}
-          {texto("marca", "Marca o proyecto", {
+          {texto("marca", "Nombre de tu marca", {
             autoComplete: "organization",
             max: LIMITES.marca,
-          })}
-          {texto("correo", "Correo electrónico", {
-            type: "email",
-            autoComplete: "email",
-            inputMode: "email",
-            max: LIMITES.correo,
           })}
           {texto("whatsapp", "WhatsApp", {
             type: "tel",
@@ -455,55 +470,55 @@ export default function PostulacionCreadores() {
             placeholder: "222 123 4567",
             max: LIMITES.whatsapp,
           })}
+          {texto("correo", "Correo electrónico", {
+            type: "email",
+            autoComplete: "email",
+            inputMode: "email",
+            max: LIMITES.correo,
+          })}
         </div>
-        {texto("redes", "Instagram o redes sociales", {
+        {texto("redes", "Instagram de la marca", {
           placeholder: "@tumarca",
-          ayuda: "Donde podamos ver tu trabajo. Puedes poner más de una.",
           max: LIMITES.redes,
         })}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div className="flex flex-col gap-2">
-            <label htmlFor={`${uid}-precio`} className={labelCls}>
-              Precio del producto{" "}
-              <span className="font-normal text-[var(--color-muted)]">
-                (opcional)
-              </span>
-            </label>
-            <input
-              id={`${uid}-precio`}
-              name="precio"
-              type="text"
-              placeholder="Ej. $180 cada print"
-              maxLength={LIMITES.precio}
-              value={valores.precio}
-              onChange={(e) => set("precio")(e.target.value)}
-              className={inputBase}
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${uid}-categoria`} className={labelCls}>
+            ¿Qué haces?{" "}
+            <span className="text-[var(--color-terracota)]" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <div className="relative">
+            <select
+              id={`${uid}-categoria`}
+              name="categoria"
+              required
+              aria-required="true"
+              aria-invalid={errores.categoria ? true : undefined}
+              aria-describedby={describe("categoria")}
+              value={valores.categoria}
+              onChange={(e) => set("categoria")(e.target.value)}
+              className={`${inputBase} appearance-none pr-12 ${errores.categoria ? "!border-[var(--color-terracota)]" : ""}`}
+            >
+              <option value="" disabled>
+                Elige una opción
+              </option>
+              {CATEGORIAS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <ChevronDownIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--color-muted)]"
             />
           </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor={`${uid}-portafolio`} className={labelCls}>
-              Sitio web o portafolio{" "}
-              <span className="font-normal text-[var(--color-muted)]">
-                (opcional)
-              </span>
-            </label>
-            <input
-              id={`${uid}-portafolio`}
-              name="portafolio"
-              type="url"
-              inputMode="url"
-              autoComplete="url"
-              placeholder="tumarca.com"
-              maxLength={LIMITES.portafolio}
-              value={valores.portafolio}
-              onChange={(e) => set("portafolio")(e.target.value)}
-              className={inputBase}
-            />
-          </div>
+          {mensajeError("categoria")}
         </div>
         <div className="flex flex-col gap-2">
           <label htmlFor={`${uid}-descripcion`} className={labelCls}>
-            Descripción breve del proyecto{" "}
+            Cuéntanos de tus productos{" "}
             <span className="text-[var(--color-terracota)]" aria-hidden="true">
               *
             </span>
@@ -525,14 +540,35 @@ export default function PostulacionCreadores() {
             id={`${uid}-descripcion-ayuda`}
             className={`${ayudaCls} flex justify-between gap-4`}
           >
-            <span>
-              Qué haces, con qué materiales y qué te gustaría vender en Papela.
-            </span>
+            <span>Qué haces, con qué materiales y qué te gustaría vender en Papela.</span>
             <span className="shrink-0 tabular-nums" aria-hidden="true">
               {valores.descripcion.length}/{LIMITES.descripcion}
             </span>
           </p>
           {mensajeError("descripcion")}
+        </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${uid}-precio`} className={labelCls}>
+            Rango de precios{" "}
+            <span className="text-[var(--color-terracota)]" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <input
+            id={`${uid}-precio`}
+            name="precio"
+            type="text"
+            placeholder="Ej. $80–$350 MXN"
+            maxLength={LIMITES.precio}
+            required
+            aria-required="true"
+            aria-invalid={errores.precio ? true : undefined}
+            aria-describedby={describe("precio")}
+            value={valores.precio}
+            onChange={(e) => set("precio")(e.target.value)}
+            className={`${inputBase} ${errores.precio ? "!border-[var(--color-terracota)]" : ""}`}
+          />
+          {mensajeError("precio")}
         </div>
       </div>
 
@@ -541,16 +577,18 @@ export default function PostulacionCreadores() {
           id={`${uid}-fotos`}
           className="font-serif italic text-[24px] leading-tight text-[#403C3C] mb-2"
         >
-          Fotografías de tus productos
+          Fotos de tus productos{" "}
+          <span className="text-[var(--color-terracota)] not-italic text-[18px]" aria-hidden="true">
+            *
+          </span>
         </legend>
         <p id={`${uid}-fotos-ayuda`} className={ayudaCls}>
-          Opcional, pero nos ayuda mucho. Hasta {FOTOS.max} fotos JPG, PNG o
-          WEBP de 8 MB cada una. Se guardan en un espacio privado que solo ve el
-          equipo de Papela.
+          Al menos una y hasta {FOTOS.max}: JPG, PNG o WEBP de 8 MB cada una.
+          Se guardan en un espacio privado que solo ve el equipo de Papela.
         </p>
         {fotos.length > 0 && (
           <ul
-            className="grid grid-cols-3 sm:grid-cols-6 gap-3"
+            className="grid grid-cols-3 sm:grid-cols-5 gap-3"
             aria-label="Fotos subidas"
           >
             <AnimatePresence initial={false}>
@@ -602,6 +640,7 @@ export default function PostulacionCreadores() {
             </span>
             <input
               type="file"
+              data-campo="fotos"
               multiple
               accept={FOTOS.accept}
               aria-labelledby={`${uid}-fotos`}
@@ -622,6 +661,7 @@ export default function PostulacionCreadores() {
               ? `${fotos.length} fotos subidas`
               : ""}
         </p>
+        {mensajeError("fotos")}
         {errorFoto && (
           <p role="alert" className={errorCls}>
             <ExclamationCircleIcon
@@ -633,14 +673,66 @@ export default function PostulacionCreadores() {
         )}
       </fieldset>
 
+      <fieldset className="flex flex-col gap-3">
+        <legend className={`${labelCls} mb-1`}>
+          ¿Vendes en otras tiendas?{" "}
+          <span className="font-normal text-[var(--color-muted)]">(opcional)</span>
+        </legend>
+        <div className="flex gap-3">
+          {([
+            [true, "Sí"],
+            [false, "No"],
+          ] as const).map(([v, l]) => (
+            <label
+              key={l}
+              className={`flex min-h-12 min-w-24 cursor-pointer items-center justify-center rounded-full border-[1.5px] px-6 font-sans text-[15px] font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--color-verde)] ${
+                vendeEnOtras === v
+                  ? "border-[var(--color-verde)] bg-[var(--color-verde)] text-[var(--color-cremita)]"
+                  : "border-[var(--color-border)] bg-white text-[var(--color-text)] hover:border-[var(--color-verde)]"
+              }`}
+            >
+              <input
+                type="radio"
+                name="vendeEnOtras"
+                className="sr-only"
+                checked={vendeEnOtras === v}
+                onChange={() => setVendeEnOtras(v)}
+              />
+              {l}
+            </label>
+          ))}
+        </div>
+        <label htmlFor={`${uid}-otras`} className="sr-only">
+          ¿En cuáles?
+        </label>
+        <input
+          id={`${uid}-otras`}
+          name="otrasTiendas"
+          type="text"
+          placeholder="¿En cuáles? (tiendas, bazares, en línea…)"
+          maxLength={LIMITES.otrasTiendas}
+          disabled={vendeEnOtras !== true}
+          value={valores.otrasTiendas}
+          onChange={(e) => set("otrasTiendas")(e.target.value)}
+          className={`${inputBase} disabled:cursor-not-allowed disabled:opacity-50`}
+        />
+      </fieldset>
+
       <fieldset className="flex flex-col gap-4 rounded-[24px] bg-[var(--color-cremita-3)] p-5 md:p-6">
-        <legend className="sr-only">Consentimiento</legend>
+        <legend className="sr-only">Reglamento</legend>
         {casilla(
-          "aceptaPrivacidad",
-          aceptaPrivacidad,
-          setAceptaPrivacidad,
+          "aceptaReglamento",
+          aceptaReglamento,
+          setAceptaReglamento,
           <>
-            He leído y acepto el{" "}
+            Acepto el{" "}
+            <a
+              href="#reglas"
+              className="text-[var(--color-verde)] underline underline-offset-2"
+            >
+              reglamento de consignación
+            </a>{" "}
+            y el{" "}
             <Link
               href="/privacidad"
               target="_blank"
@@ -648,41 +740,11 @@ export default function PostulacionCreadores() {
               className="text-[var(--color-verde)] underline underline-offset-2"
             >
               Aviso de privacidad
-            </Link>{" "}
-            y el tratamiento de mis datos para revisar mi propuesta.
+            </Link>
+            . Enviar la solicitud no es una aceptación: el espacio es limitado y
+            revisamos cada una.
           </>,
         )}
-        {casilla(
-          "aceptaCondiciones",
-          aceptaCondiciones,
-          setAceptaCondiciones,
-          <>
-            Conozco las{" "}
-            <a
-              href="#condiciones"
-              className="text-[var(--color-verde)] underline underline-offset-2"
-            >
-              condiciones generales del programa
-            </a>{" "}
-            ({CONDICIONES.comisionPapela}% de comisión,{" "}
-            {CONDICIONES.diasExhibicion} días de exhibición inicial, una
-            historia semanal y pieza de muestra) y entiendo que enviar esta
-            propuesta no implica aceptación ni firma de contrato.
-          </>,
-        )}
-        <label
-          htmlFor={`${uid}-promos`}
-          className="flex cursor-pointer items-start gap-3 font-sans text-[14px] leading-snug text-[var(--color-muted)]"
-        >
-          <input
-            id={`${uid}-promos`}
-            type="checkbox"
-            checked={sinPromociones}
-            onChange={(e) => setSinPromociones(e.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-verde)]"
-          />
-          <span>No quiero recibir promociones ni novedades de Papela.</span>
-        </label>
       </fieldset>
 
       <div className="flex flex-col items-start gap-4">
@@ -714,10 +776,10 @@ export default function PostulacionCreadores() {
           />
           <span className="relative">
             {estado === "enviando"
-              ? "Enviando tu propuesta…"
+              ? "Enviando tu solicitud…"
               : subiendo > 0
                 ? "Esperando las fotos…"
-                : "Enviar mi propuesta"}
+                : "Enviar solicitud"}
           </span>
           {estado === "enviando" ? (
             <span

@@ -29,7 +29,7 @@ const SITEMAP: { title: string; links: { href: string; label: string; nofollow?:
     links: [
       { href: "/nosotros", label: "Nosotros" },
       { href: "/papeleria-puebla", label: "Visítanos en Lomas de Angelópolis" },
-      { href: "/creadores", label: "Creadores en Papela" },
+      { href: "/partners", label: "Papela Partners" },
       // Página privada para maestros (con contraseña). nofollow: que los
       // buscadores no la sigan; además lleva noindex.
       { href: "/colabora/maestros", label: "Colabora con nosotros", nofollow: true },

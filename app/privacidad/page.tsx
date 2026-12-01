@@ -158,7 +158,7 @@ export default function PrivacidadPage() {
           <li>Contactarte sobre tu compra, reserva o proyecto (confirmaciones, cambios, aclaraciones).</li>
           <li>Mejorar nuestros talleres y clases a partir de las encuestas de satisfacción.</li>
           <li>Revisar las propuestas de maestros y preparar los acuerdos de colaboración.</li>
-          <li>Revisar las postulaciones de creadores y preparar los acuerdos de consignación.</li>
+          <li>Revisar las solicitudes a Papela Partners (consignación), registrar el inventario de cada creador y hacerle sus pagos mensuales.</li>
         </ul>
         <p>
           Finalidades secundarias (puedes oponerte a ellas marcando la casilla &ldquo;No quiero
