@@ -44,9 +44,27 @@ export default async function ProductosPage() {
           <p className="text-[var(--color-muted)]">No hay productos disponibles.</p>
         </section>
       ) : (
-        <div className="pt-12 md:pt-16 pb-20">
+        <div className="pt-10 md:pt-14 pb-20">
+          {/* Índice: un chip por sección que salta a su carrusel (sin JS: anclas). */}
+          {secciones.length > 1 && (
+            <nav aria-label="Secciones del catálogo" className="w-[90%] mx-auto mb-2">
+              <ul className="flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible pb-1 [scrollbar-width:none]">
+                {secciones.map((sec) => (
+                  <li key={sec.slug} className="shrink-0">
+                    <a
+                      href={`#${sec.slug}`}
+                      className="inline-flex items-center gap-1.5 rounded-full px-4 h-10 font-sans text-[14px] font-medium bg-[var(--color-cremita-2)] text-[var(--color-text)] transition-colors hover:bg-[var(--color-cremita)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-verde)]"
+                    >
+                      {sec.titulo}
+                      <span className="text-[var(--color-muted)]">{sec.productos.length}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
           {secciones.map((sec) => (
-            <section key={sec.slug} className="py-8 md:py-10">
+            <section key={sec.slug} id={sec.slug} className="py-8 md:py-10 scroll-mt-28">
               <div className="w-[90%] mx-auto mb-6 flex items-end justify-between gap-4">
                 <div>
                   <h2 className="font-serif font-extralight text-[clamp(1.8rem,3.5vw,2.8rem)] text-[#403C3C]">

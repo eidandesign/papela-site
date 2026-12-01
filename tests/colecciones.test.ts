@@ -57,3 +57,16 @@ test("la comparación es normalizada: 'Sin-Meta ' también se ignora", () => {
     [SIN_COLECCION.slug]
   );
 });
+
+test("bolsas y papel para envolver van justo después de libretas", () => {
+  const secciones = seccionesPorColeccion([
+    producto(["stickers"]),
+    producto(["papel para envolver"]),
+    producto(["libretas"]),
+    producto(["bolsas y cajas de regalo"]),
+  ]);
+  assert.deepEqual(
+    secciones.map((s) => s.slug),
+    ["libretas", "bolsas-y-cajas-de-regalo", "papel-para-envolver", "stickers"],
+  );
+});

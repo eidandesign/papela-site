@@ -4,8 +4,9 @@ import type { ProductoPublico } from "./productos-publicos";
 import { esTagInterno } from "./tags-internos.ts";
 import { esTagOcasion } from "./ocasiones.ts";
 
-// Orden preferido de colecciones (igual que el home); el resto va después.
-export const ORDEN_COLECCIONES = ["libretas", "favoritos"];
+// Orden preferido de colecciones (son los tags tal cual); el resto va después.
+// Bolsas y papel para envolver van arriba en temporada de regalos (nov-2026, dueño).
+export const ORDEN_COLECCIONES = ["libretas", "bolsas y cajas de regalo", "papel para envolver", "favoritos"];
 
 // Sección sintética para los productos sin tag.
 export const SIN_COLECCION = { slug: "mas-productos", titulo: "Más productos" };
