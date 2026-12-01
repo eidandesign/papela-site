@@ -3,15 +3,12 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getProductoBySlugOrId } from "@/lib/productos";
 import { getProductoPublico } from "@/lib/productos-publicos";
-import { esPorMetro, sufijoPrecio } from "@/lib/unidad";
+import { esPorMetro } from "@/lib/unidad";
 import { fotosDe } from "@/lib/fotos";
 import { jpegParaTerceros } from "@/lib/imagen-terceros";
-import GaleriaFicha from "@/components/site/GaleriaFicha";
+import FichaCompra from "@/components/site/FichaCompra";
 import { SITE_URL } from "@/lib/site";
-import AddToCartButton from "@/components/site/AddToCartButton";
 import ViewContentTracker from "@/components/site/ViewContentTracker";
-import { waProductoTexto } from "@/lib/whatsapp";
-import WhatsAppLink from "@/components/site/WhatsAppLink";
 import type { ProductoFeedApi } from "@/lib/feed/catalogo";
 import { logger } from "@/lib/logger";
 
@@ -142,81 +139,39 @@ export default async function ProductoPage({
         ← Volver al catálogo
       </Link>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 items-start">
-        {/* Fotos: la portada y, si hay más, miniaturas para verlas */}
-        <GaleriaFicha
-          // Todas las fotos de UNA fuente (el API público si vende en línea):
-          // mezclar su caché con la consulta directa dejaba miniaturas rotas
-          // un rato después de cambiar las fotos en el admin.
-          fotos={fotosDe(publico ?? { imagen_url: producto.imagen_url })}
-          nombre={producto.nombre}
-        />
-
-        {/* Details */}
-        <div className="flex flex-col">
-          {producto.categoria && (
-            <span className="text-xs font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-3">
-              {producto.categoria}
-            </span>
-          )}
-          <h1 className="font-serif font-extralight text-[clamp(2rem,4vw,3rem)] text-[#403C3C] leading-tight mb-4">
-            {producto.nombre}
-          </h1>
-          <p className="font-sans text-2xl text-[var(--color-verde)] mb-6">
-            ${producto.precio.toLocaleString()} MXN{sufijoPrecio(unidad)}
-          </p>
-
-          {producto.descripcion && (
-            <p className="font-sans text-[18px] text-[var(--color-text)] leading-relaxed mb-6">
-              {producto.descripcion}
-            </p>
-          )}
-
-          {(producto.color || producto.medida) && (
-            <dl className="flex flex-wrap gap-x-10 gap-y-2 mb-8 text-sm">
-              {producto.color && (
-                <div>
-                  <dt className="text-[var(--color-muted)]">Color</dt>
-                  <dd className="text-[var(--color-text)] font-medium">{producto.color}</dd>
-                </div>
-              )}
-              {producto.medida && (
-                <div>
-                  <dt className="text-[var(--color-muted)]">Medida</dt>
-                  <dd className="text-[var(--color-text)] font-medium">{producto.medida}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-
-          <p className="text-sm text-[var(--color-muted)] mb-6">
-            {!enStock
-              ? "Por el momento agotado"
-              : porMetro
-                ? `✓ Se vende por metro · quedan ${stock} m`
-                : "✓ Disponible"}
-          </p>
-
-          <div className="flex flex-wrap gap-3">
-            <AddToCartButton
-              productoId={producto.id}
-              nombre={producto.nombre}
-              precio={producto.precio}
-              imagenUrl={producto.imagen_url ?? null}
-              stock={stock}
-              unidad={unidad}
-            />
-            <WhatsAppLink
-              ubicacion="ficha_producto"
-              texto={waProductoTexto(producto)}
-              itemName={producto.nombre}
-              className="inline-flex items-center justify-center gap-2 self-start rounded-full border border-[var(--color-verde)] text-[var(--color-verde)] px-6 py-3.5 text-sm font-semibold hover:bg-[var(--color-verde)]/5 transition-colors"
-            >
-              Consultar por WhatsApp
-            </WhatsAppLink>
-          </div>
-        </div>
-      </div>
+      <FichaCompra
+        producto={{
+          id: producto.id,
+          nombre: producto.nombre,
+          slug: producto.slug ?? null,
+          precio: producto.precio,
+          imagen_url: producto.imagen_url ?? null,
+          descripcion: producto.descripcion ?? null,
+          color: producto.color ?? null,
+          medida: producto.medida ?? null,
+        }}
+        // Todas las fotos de UNA fuente (el API público si vende en línea):
+        // mezclar su caché con la consulta directa dejaba miniaturas rotas
+        // un rato después de cambiar las fotos en el admin.
+        fotos={fotosDe(publico ?? { imagen_url: producto.imagen_url })}
+        // Variaciones con existencias, del mismo API (la consulta directa no
+        // trae `atributos`): tamaño en chips y modelo con fotos, como el panel.
+        variaciones={publico?.variaciones ?? []}
+        stock={stock}
+        unidad={unidad}
+        encabezado={
+          <>
+            {producto.categoria && (
+              <span className="text-xs font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-3">
+                {producto.categoria}
+              </span>
+            )}
+            <h1 className="font-serif font-extralight text-[clamp(2rem,4vw,3rem)] text-[#403C3C] leading-tight mb-4">
+              {producto.nombre}
+            </h1>
+          </>
+        }
+      />
     </section>
   );
 }
