@@ -39,8 +39,9 @@ export default async function ColeccionPage({
   if (!seccion) notFound();
 
   return (
-    // El navbar mobile (logo grande centrado) es más alto que el desktop (una fila)
-    <div className="pt-[150px] md:pt-[130px] pb-20">
+    // Debajo del navbar (140 px en celular, 170 px con el logo en escritorio)
+    // con ~30 px de aire antes de "Volver al catálogo" (dic-2026, dueño).
+    <div className="pt-[172px] md:pt-[204px] pb-20">
       {/* ── Encabezado compacto ── */}
       <div className="w-[90%] mx-auto mb-6 md:mb-8">
         <Link
