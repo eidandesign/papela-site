@@ -51,15 +51,9 @@ export default async function ColeccionPage({
           <ArrowLeftIcon className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
           Volver al catálogo
         </Link>
-        <div className="flex items-baseline gap-3">
-          <h1 className="font-serif font-extralight text-[clamp(1.8rem,3.5vw,2.8rem)] text-[#403C3C]">
-            {seccion.titulo}
-          </h1>
-          <p className="font-sans text-[14px] text-[var(--color-muted)]">
-            {seccion.productos.length}{" "}
-            {seccion.productos.length === 1 ? "producto" : "productos"}
-          </p>
-        </div>
+        <h1 className="font-serif font-extralight text-[clamp(1.8rem,3.5vw,2.8rem)] text-[#403C3C]">
+          {seccion.titulo}
+        </h1>
         {seccion.descripcion && (
           <p className="font-sans text-[16px] text-[var(--color-muted)] -mt-1">
             {seccion.descripcion}
