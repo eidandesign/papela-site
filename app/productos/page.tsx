@@ -5,7 +5,7 @@ import { getProductosPublicos } from "@/lib/productos-publicos";
 import { seccionesPorColeccion } from "@/lib/colecciones";
 import HeroSection from "@/components/site/HeroSection";
 import ProductCarousel from "@/components/site/ProductCarousel";
-import IndiceCatalogo from "@/components/site/IndiceCatalogo";
+import BarraCatalogo, { type ProductoConColecciones } from "@/components/site/BarraCatalogo";
 
 export const revalidate = 60;
 
@@ -28,6 +28,18 @@ export default async function ProductosPage() {
   // Agrupar por colección (tags); los sin colección → "Más productos".
   const secciones = seccionesPorColeccion(productos);
 
+  // Para el buscador: cada producto una sola vez, con los títulos de sus
+  // colecciones (así "bolsa" o "envolver" encuentran todo lo de esa sección).
+  const porId = new Map<string, ProductoConColecciones>();
+  for (const sec of secciones) {
+    for (const p of sec.productos) {
+      const ya = porId.get(p.id);
+      if (ya) ya.colecciones.push(sec.titulo);
+      else porId.set(p.id, { ...p, colecciones: [sec.titulo] });
+    }
+  }
+  const buscables = [...porId.values()];
+
   return (
     <>
       {/* ── Hero compacto: solo el título ── */}
@@ -46,10 +58,11 @@ export default async function ProductosPage() {
         </section>
       ) : (
         <div className="pt-10 md:pt-14 pb-20">
-          {/* Índice: un chip por sección que salta a su carrusel (anclas). */}
-          {secciones.length > 1 && (
-            <IndiceCatalogo secciones={secciones.map(({ slug, titulo }) => ({ slug, titulo }))} />
-          )}
+          {/* "Categorías" (salta a cada carrusel) + buscador con autocompletado. */}
+          <BarraCatalogo
+            secciones={secciones.map(({ slug, titulo }) => ({ slug, titulo }))}
+            productos={buscables}
+          />
           {secciones.map((sec) => (
             <section key={sec.slug} id={sec.slug} className="py-8 md:py-10 scroll-mt-28">
               <div className="w-[90%] mx-auto mb-6 flex items-end justify-between gap-4">
