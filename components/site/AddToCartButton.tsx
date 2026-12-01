@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ShoppingBagIcon, CheckIcon } from "@heroicons/react/24/solid";
 import { useCartStore, cartKey } from "@/lib/stores/cartStore";
 import { esPorMetro, type UnidadVenta } from "@/lib/unidad";
+import { pixelAgregarAlCarrito } from "@/lib/analitica";
 
 interface Props {
   productoId: string;
@@ -29,6 +30,7 @@ export default function AddToCartButton({ productoId, nombre, precio, imagenUrl,
   const handleAdd = () => {
     if (atLimit) return;
     addItem({ productoId, nombre, precio, imagenUrl, stock, variacionId, variacionNombre, unidad });
+    pixelAgregarAlCarrito({ productoId, variacionId, nombre, precio });
     setAdded(true);
     setTimeout(() => {
       setAdded(false);
