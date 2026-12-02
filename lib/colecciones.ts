@@ -126,10 +126,16 @@ export function seccionesPorColeccion(productos: ProductoPublico[]): SeccionCole
 // ── Atajos del catálogo (dic-2026, dueño) ────────────────────────────────────
 // Chips junto al botón Categorías de /productos que saltan directo a las
 // secciones más buscadas. Lo que va en un atajo ya no se repite dentro de
-// Categorías. "Ilustradores" junta las tiendas de los Papela Partners, que en
-// la página van seguidas dentro de un mismo ancla.
+// Categorías. "Ilustradores" junta la colección Ilustraciones de Papela y las
+// tiendas de los Papela Partners, que en la página van seguidas dentro de un
+// mismo ancla.
 
 export const ANCLA_ILUSTRADORES = "ilustradores";
+
+/** ¿La sección entra en el atajo Ilustradores? (colección Ilustraciones o un partner). */
+export function esDeIlustradores(s: Pick<SeccionColeccion, "slug" | "partner">): boolean {
+  return Boolean(s.partner) || s.slug.startsWith("ilustraci");
+}
 
 export interface AtajoCatalogo {
   slug: string;
@@ -152,8 +158,9 @@ export function atajosCatalogo(secciones: SeccionColeccion[]): {
     atajos.push({ slug: agendas.slug, titulo: "Agendas" });
     usadas.add(agendas.slug);
   }
-  if (secciones.some((s) => s.partner)) {
+  if (secciones.some(esDeIlustradores)) {
     atajos.push({ slug: ANCLA_ILUSTRADORES, titulo: "Ilustradores" });
+    for (const s of secciones) if (!s.partner && esDeIlustradores(s)) usadas.add(s.slug);
   }
   for (const [slug, titulo] of [["stickers", "Stickers"], ["plumones", "Plumones"]] as const) {
     if (secciones.some((s) => s.slug === slug && !s.partner)) {
@@ -168,11 +175,14 @@ export function atajosCatalogo(secciones: SeccionColeccion[]): {
 }
 
 /**
- * Secciones que se ven con el filtro de /productos: todas (null), las tiendas
- * de los partners (atajo Ilustradores) o la de ese slug.
+ * Secciones que se ven con el filtro de /productos: todas (null), el atajo
+ * Ilustradores (la colección Ilustraciones primero y después las tiendas de
+ * los partners) o la de ese slug.
  */
 export function seccionesFiltradas<T extends Pick<SeccionColeccion, "slug" | "partner">>(secciones: T[], ver: string | null): T[] {
   if (!ver) return secciones;
-  if (ver === ANCLA_ILUSTRADORES) return secciones.filter((s) => s.partner);
+  if (ver === ANCLA_ILUSTRADORES) {
+    return [...secciones.filter((s) => !s.partner && esDeIlustradores(s)), ...secciones.filter((s) => s.partner)];
+  }
   return secciones.filter((s) => s.slug === ver);
 }

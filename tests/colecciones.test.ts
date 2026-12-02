@@ -115,6 +115,12 @@ test("atajos: Agendas, Ilustradores, Stickers y Plumones salen de Categorías", 
   assert.deepEqual(categorias.map((c) => c.slug), ["libretas", "carpetas"]);
 });
 
+test("atajos: la colección Ilustraciones va en Ilustradores, no en Categorías", () => {
+  const { atajos, categorias } = atajosCatalogo(seccionesPorColeccion([producto(["libretas"]), producto(["ilustraciones"])]));
+  assert.deepEqual(atajos.map((a) => a.titulo), ["Ilustradores"]);
+  assert.deepEqual(categorias.map((c) => c.slug), ["libretas"]);
+});
+
 test("atajos: sin productos de un atajo, ese chip no sale", () => {
   const { atajos, categorias } = atajosCatalogo(seccionesPorColeccion([producto(["libretas"]), producto(["stickers"])]));
   assert.deepEqual(atajos.map((a) => a.titulo), ["Stickers"]);
@@ -133,10 +139,11 @@ test("filtro del catálogo: todo, una sección o las tiendas de partners", async
   const secs = [
     { slug: "stickers", partner: undefined },
     { slug: "cheeale", partner: { marca: "CheeAle" } },
+    { slug: "ilustraciones", partner: undefined },
     { slug: "taniad", partner: { marca: "TaniaD" } },
   ] as never[];
-  assert.equal(seccionesFiltradas(secs, null).length, 3);
+  assert.equal(seccionesFiltradas(secs, null).length, 4);
   assert.deepEqual(seccionesFiltradas(secs, "stickers").map((s: { slug: string }) => s.slug), ["stickers"]);
-  assert.deepEqual(seccionesFiltradas(secs, ANCLA_ILUSTRADORES).map((s: { slug: string }) => s.slug), ["cheeale", "taniad"]);
+  assert.deepEqual(seccionesFiltradas(secs, ANCLA_ILUSTRADORES).map((s: { slug: string }) => s.slug), ["ilustraciones", "cheeale", "taniad"]);
   assert.equal(seccionesFiltradas(secs, "no-existe").length, 0);
 });

@@ -3,37 +3,31 @@
 import Link from "next/link";
 import { ArrowRightIcon } from "@heroicons/react/24/solid";
 import ProductCarousel from "./ProductCarousel";
-import ColeccionGrid from "./ColeccionGrid";
 import PartnerLogo from "./PartnerLogo";
 import { useFiltroCatalogo } from "@/lib/stores/filtroCatalogoStore";
-import { ANCLA_ILUSTRADORES, SIN_COLECCION, seccionesFiltradas, type SeccionColeccion } from "@/lib/colecciones";
+import { ANCLA_ILUSTRADORES, SIN_COLECCION, esDeIlustradores, seccionesFiltradas, type SeccionColeccion } from "@/lib/colecciones";
 
 /**
  * Secciones de /productos. Sin filtro: un carrusel por colección (como en el
- * home), con las tiendas de los partners juntas y "Más productos" al final.
+ * home), con Ilustraciones y las tiendas de los partners juntas y "Más
+ * productos" al final.
  * Con filtro (chips, Categorías o una categoría del buscador, dic-2026): solo
- * esas secciones, con TODOS sus productos en grid. El HTML del servidor trae
+ * esas secciones, con el mismo carrusel de una línea y su "Ver más". El HTML del servidor trae
  * siempre la vista completa: el filtro se aplica en el cliente.
  */
 export default function CatalogoSecciones({ secciones }: { secciones: SeccionColeccion[] }) {
   const ver = useFiltroCatalogo((s) => s.ver);
 
   if (ver) {
-    const visibles = seccionesFiltradas(secciones, ver);
     return (
-      <div className="pt-6 md:pt-8">
-        {visibles.map((sec) => (
-          <section key={sec.slug} className="pb-12 md:pb-16">
-            <EncabezadoSeccion sec={sec} />
-            <ColeccionGrid productos={sec.productos} />
-          </section>
-        ))}
+      <div className="pt-2 md:pt-4">
+        {seccionesFiltradas(secciones, ver).map((sec) => <SeccionCarrusel key={sec.slug} sec={sec} />)}
       </div>
     );
   }
 
-  const dePapela = secciones.filter((s) => !s.partner && s.slug !== SIN_COLECCION.slug);
-  const dePartners = secciones.filter((s) => s.partner);
+  const dePapela = secciones.filter((s) => !esDeIlustradores(s) && s.slug !== SIN_COLECCION.slug);
+  const dePartners = seccionesFiltradas(secciones, ANCLA_ILUSTRADORES);
   const alFinal = secciones.filter((s) => s.slug === SIN_COLECCION.slug);
   return (
     <>
