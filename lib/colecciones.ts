@@ -166,3 +166,13 @@ export function atajosCatalogo(secciones: SeccionColeccion[]): {
     .map(({ slug, titulo }) => ({ slug, titulo }));
   return { atajos, categorias };
 }
+
+/**
+ * Secciones que se ven con el filtro de /productos: todas (null), las tiendas
+ * de los partners (atajo Ilustradores) o la de ese slug.
+ */
+export function seccionesFiltradas<T extends Pick<SeccionColeccion, "slug" | "partner">>(secciones: T[], ver: string | null): T[] {
+  if (!ver) return secciones;
+  if (ver === ANCLA_ILUSTRADORES) return secciones.filter((s) => s.partner);
+  return secciones.filter((s) => s.slug === ver);
+}

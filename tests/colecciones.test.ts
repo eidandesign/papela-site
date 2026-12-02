@@ -127,3 +127,16 @@ test("el título de una colección no muestra los guiones de su etiqueta", async
   assert.equal(secciones[0].titulo, "Agendas 2027");
   assert.equal(secciones[0].slug, "agendas-2027");
 });
+
+test("filtro del catálogo: todo, una sección o las tiendas de partners", async () => {
+  const { seccionesFiltradas, ANCLA_ILUSTRADORES } = await import("../lib/colecciones.ts");
+  const secs = [
+    { slug: "stickers", partner: undefined },
+    { slug: "cheeale", partner: { marca: "CheeAle" } },
+    { slug: "taniad", partner: { marca: "TaniaD" } },
+  ] as never[];
+  assert.equal(seccionesFiltradas(secs, null).length, 3);
+  assert.deepEqual(seccionesFiltradas(secs, "stickers").map((s: { slug: string }) => s.slug), ["stickers"]);
+  assert.deepEqual(seccionesFiltradas(secs, ANCLA_ILUSTRADORES).map((s: { slug: string }) => s.slug), ["cheeale", "taniad"]);
+  assert.equal(seccionesFiltradas(secs, "no-existe").length, 0);
+});

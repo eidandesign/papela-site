@@ -7,6 +7,7 @@ import type { ProductoPublico } from "@/lib/productos-publicos";
 import { buscarProductos, buscarSecciones } from "@/lib/busqueda-catalogo";
 import { sufijoPrecio } from "@/lib/unidad";
 import { useProductDrawerStore } from "@/lib/stores/productDrawerStore";
+import { useFiltroCatalogo } from "@/lib/stores/filtroCatalogoStore";
 
 export type ProductoConColecciones = ProductoPublico & { colecciones: string[] };
 
@@ -16,11 +17,13 @@ type Opcion =
 
 /**
  * Barra de /productos: el botón "Categorías" despliega las secciones que no
- * tienen atajo, los chips de atajo (Agendas, Ilustradores, Stickers, Plumones —
- * `atajosCatalogo()` en lib/colecciones.ts) saltan directo a la suya, y el
- * buscador sugiere categorías y productos mientras se escribe
- * (lib/busqueda-catalogo.ts). Todo salta a su carrusel con el ancla #<slug>.
- * Un producto elegido abre su panel, igual que tocar su tarjeta.
+ * tienen atajo, los chips (Todo, Agendas, Ilustradores, Stickers, Plumones —
+ * `atajosCatalogo()` en lib/colecciones.ts) y el buscador, que sugiere
+ * categorías y productos mientras se escribe (lib/busqueda-catalogo.ts).
+ * Elegir una categoría FILTRA la página a esa sección (dic-2026, dueño: antes
+ * saltaba a su carrusel); el filtro vive en ?ver= y en `useFiltroCatalogo`,
+ * que lee `CatalogoSecciones`. Tocar el chip elegido otra vez, o "Todo",
+ * regresa al catálogo completo. Un producto elegido abre su panel.
  */
 export default function BarraCatalogo({
   secciones,
@@ -41,20 +44,38 @@ export default function BarraCatalogo({
 
   // ── Categorías ──
   const [menuAbierto, setMenuAbierto] = useState(false);
-  const [activa, setActiva] = useState<string | null>(null);
+  const activa = useFiltroCatalogo((s) => s.ver);
+  const setVer = useFiltroCatalogo((s) => s.setVer);
   const menuRef = useRef<HTMLDivElement>(null);
   const botonRef = useRef<HTMLButtonElement>(null);
+  const barraRef = useRef<HTMLDivElement>(null);
+  const categoriaElegida = categorias.find((c) => c.slug === activa);
 
-  // Al llegar con un ancla (#papel-para-envolver), esa categoría ya va marcada.
+  // ?ver=<slug> (o un ancla vieja #<slug>) filtra al llegar; atrás/adelante
+  // del navegador lo vuelven a leer.
   useEffect(() => {
     const leer = () => {
-      const slug = decodeURIComponent(window.location.hash.slice(1));
-      if ([...secciones, ...atajos].some((s) => s.slug === slug)) setActiva(slug);
+      const q = new URLSearchParams(window.location.search).get("ver");
+      const slug = q ?? decodeURIComponent(window.location.hash.slice(1));
+      setVer([...secciones, ...atajos].some((s) => s.slug === slug) ? slug : null);
     };
     leer();
-    window.addEventListener("hashchange", leer);
-    return () => window.removeEventListener("hashchange", leer);
-  }, [secciones, atajos]);
+    window.addEventListener("popstate", leer);
+    return () => window.removeEventListener("popstate", leer);
+  }, [secciones, atajos, setVer]);
+
+  // En celular la fila de chips se desliza: el elegido queda a la vista (sin
+  // mover la página, solo la fila).
+  const chipsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const fila = chipsRef.current;
+    const chip = fila?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!fila || !chip) return;
+    const izq = chip.offsetLeft - fila.offsetLeft;
+    if (izq < fila.scrollLeft || izq + chip.offsetWidth > fila.scrollLeft + fila.clientWidth) {
+      fila.scrollTo({ left: Math.max(0, izq - 16), behavior: "smooth" });
+    }
+  }, [activa]);
 
   // ── Buscador ──
   const [texto, setTexto] = useState("");
@@ -83,13 +104,21 @@ export default function BarraCatalogo({
     return () => document.removeEventListener("pointerdown", fuera);
   }, []);
 
-  const irASeccion = (slug: string) => {
-    setActiva(slug);
+  const filtrar = (slug: string | null) => {
+    setVer(slug);
     setMenuAbierto(false);
-    // El ancla queda en la URL (para compartir o volver) y se baja con scroll
-    // suave; scroll-mt-28 de la sección libra el navbar.
-    if (window.location.hash !== `#${slug}`) window.history.pushState(null, "", `#${slug}`);
-    document.getElementById(slug)?.scrollIntoView({ behavior: "smooth" });
+    // En la URL (para compartir y para que "atrás" regrese al catálogo completo).
+    const url = new URL(window.location.href);
+    url.hash = "";
+    url.searchParams.delete("ocasion");
+    if (slug) url.searchParams.set("ver", slug);
+    else url.searchParams.delete("ver");
+    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+    // Si ya se había bajado, sube a la barra para ver el resultado desde arriba.
+    const barra = barraRef.current;
+    if (barra && barra.getBoundingClientRect().top < 0) {
+      window.scrollTo({ top: window.scrollY + barra.getBoundingClientRect().top - 112, behavior: "smooth" });
+    }
   };
 
   const elegir = (op: Opcion) => {
@@ -97,7 +126,7 @@ export default function BarraCatalogo({
     setResaltada(-1);
     if (op.tipo === "seccion") {
       setTexto("");
-      irASeccion(op.slug);
+      filtrar(op.slug);
     } else {
       abrirProducto(op.producto);
     }
@@ -132,7 +161,7 @@ export default function BarraCatalogo({
   return (
     // Desde lg: Categorías · atajos · buscador en una fila. En menos, Categorías
     // y el buscador arriba y los atajos abajo, en una fila que se desliza.
-    <div className="relative w-[90%] mx-auto mb-2 flex flex-wrap items-center gap-2 sm:gap-3">
+    <div ref={barraRef} className="relative w-[90%] mx-auto mb-2 flex flex-wrap items-center gap-2 sm:gap-3">
       {/* Categorías */}
       <div ref={menuRef} className="relative shrink-0">
         <button
@@ -142,28 +171,40 @@ export default function BarraCatalogo({
           aria-controls={`${uid}-categorias`}
           onClick={() => setMenuAbierto((v) => !v)}
           onKeyDown={(e) => e.key === "Escape" && setMenuAbierto(false)}
-          className={`inline-flex items-center gap-2 h-12 rounded-full border-[1.5px] border-[var(--color-verde)] px-4 sm:px-5 font-sans text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-verde)] ${
-            menuAbierto
+          className={`inline-flex items-center gap-2 h-12 max-w-[60vw] rounded-full border-[1.5px] border-[var(--color-verde)] px-4 sm:px-5 font-sans text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-verde)] ${
+            menuAbierto || categoriaElegida
               ? "bg-[var(--color-verde)] text-[var(--color-cremita)]"
               : "text-[var(--color-verde)] hover:bg-[var(--color-verde)]/10"
           }`}
         >
-          Categorías
+          <span className="truncate">{categoriaElegida ? categoriaElegida.titulo : "Categorías"}</span>
           <ChevronDownIcon className={`w-4 h-4 transition-transform ${menuAbierto ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
         {menuAbierto && (
           <nav id={`${uid}-categorias`} aria-label="Categorías del catálogo" className={`${panel} left-0 w-[min(300px,85vw)] max-h-[60vh]`}>
             <ul>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => { filtrar(null); botonRef.current?.focus(); }}
+                  className={`w-full flex items-center justify-between gap-3 h-11 px-3 rounded-xl font-sans text-[15px] text-left transition-colors hover:bg-[var(--color-verde)]/10 focus-visible:outline-2 focus-visible:outline-[var(--color-verde)] ${
+                    activa === null ? "text-[var(--color-verde)] font-semibold" : "text-[var(--color-text)]"
+                  }`}
+                >
+                  Todo el catálogo
+                  {activa === null && <CheckIcon className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                </button>
+              </li>
               {categorias.map((s) => {
                 const on = activa === s.slug;
                 return (
                   <li key={s.slug}>
                     <a
-                      href={`#${s.slug}`}
-                      aria-current={on ? "location" : undefined}
+                      href={`?ver=${s.slug}`}
+                      aria-current={on ? "true" : undefined}
                       onClick={(e) => {
                         e.preventDefault();
-                        irASeccion(s.slug);
+                        filtrar(s.slug);
                         botonRef.current?.focus();
                       }}
                       onKeyDown={(e) => {
@@ -190,19 +231,21 @@ export default function BarraCatalogo({
       {/* Atajos: las secciones más buscadas, fuera del botón Categorías */}
       {atajos.length > 0 && (
         <nav
-          aria-label="Atajos del catálogo"
+          ref={chipsRef}
+          aria-label="Filtrar el catálogo"
           className="order-3 lg:order-none basis-full lg:basis-auto flex gap-2 overflow-x-auto p-0.5 [scrollbar-width:none]"
         >
-          {atajos.map((a) => {
-            const on = activa === a.slug;
+          {[{ slug: "", titulo: "Todo" }, ...atajos].map((a) => {
+            const on = a.slug ? activa === a.slug : activa === null;
             return (
               <a
-                key={a.slug}
-                href={`#${a.slug}`}
-                aria-current={on ? "location" : undefined}
+                key={a.slug || "todo"}
+                href={a.slug ? `?ver=${a.slug}` : "?"}
+                aria-current={on ? "true" : undefined}
                 onClick={(e) => {
                   e.preventDefault();
-                  irASeccion(a.slug);
+                  // El chip elegido, otra vez: regresa a todo el catálogo.
+                  filtrar(a.slug && !on ? a.slug : null);
                 }}
                 className={`shrink-0 inline-flex items-center rounded-full border-[1.5px] border-[var(--color-verde)] px-4 h-10 lg:h-12 lg:px-5 font-sans text-[14px] lg:text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-verde)] ${
                   on
