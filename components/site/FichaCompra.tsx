@@ -9,6 +9,7 @@ import GaleriaFicha from "./GaleriaFicha";
 import SelectorVariacion from "./SelectorVariacion";
 import AddToCartButton from "./AddToCartButton";
 import WhatsAppLink from "./WhatsAppLink";
+import LogoWhatsApp from "./LogoWhatsApp";
 
 /**
  * Fotos, precio, opciones y botones de la ficha /productos/<slug>. Vive en el
@@ -118,11 +119,13 @@ export default function FichaCompra({
           />
           <WhatsAppLink
             ubicacion="ficha_producto"
+            aria-label="Consultar por WhatsApp"
             texto={waProductoTexto(producto, nombreCompleto)}
             itemName={nombreCompleto}
             className="inline-flex items-center justify-center gap-2 self-start rounded-full border border-[var(--color-verde)] text-[var(--color-verde)] px-6 py-3.5 text-sm font-semibold hover:bg-[var(--color-verde)]/5 transition-colors"
           >
-            Consultar por WhatsApp
+            <LogoWhatsApp />
+            Consultar
           </WhatsAppLink>
         </div>
       </div>
