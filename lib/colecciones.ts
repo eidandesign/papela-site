@@ -107,7 +107,8 @@ export function seccionesPorColeccion(productos: ProductoPublico[]): SeccionCole
     }
     return {
       slug,
-      titulo: capitalizar(tag),
+      // La etiqueta guarda espacios como guiones ("agendas-2027"): el título no.
+      titulo: capitalizar(tag.replace(/-/g, " ").trim()),
       descripcion: DESCRIPCIONES_COLECCION[slug],
       productos: porColeccion.get(tag)!,
     };

@@ -120,3 +120,10 @@ test("atajos: sin productos de un atajo, ese chip no sale", () => {
   assert.deepEqual(atajos.map((a) => a.titulo), ["Stickers"]);
   assert.deepEqual(categorias.map((c) => c.slug), ["libretas"]);
 });
+
+test("el título de una colección no muestra los guiones de su etiqueta", async () => {
+  const { seccionesPorColeccion } = await import("../lib/colecciones.ts");
+  const secciones = seccionesPorColeccion([{ id: "1", tags: ["agendas-2027"] }] as never);
+  assert.equal(secciones[0].titulo, "Agendas 2027");
+  assert.equal(secciones[0].slug, "agendas-2027");
+});
