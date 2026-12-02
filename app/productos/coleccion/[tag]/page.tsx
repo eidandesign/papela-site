@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 import { getProductosPublicos } from "@/lib/productos-publicos";
-import { seccionesPorColeccion } from "@/lib/colecciones";
+import { instagramUrl, seccionesPorColeccion } from "@/lib/colecciones";
 import ColeccionGrid from "@/components/site/ColeccionGrid";
+import PartnerLogo from "@/components/site/PartnerLogo";
 
 export const revalidate = 60;
 
@@ -24,7 +25,9 @@ export async function generateMetadata({
   if (!seccion) return { title: "Colección no encontrada" };
   return {
     title: { absolute: `${seccion.titulo} — Papela Atelier` },
-    description: `Explora la colección ${seccion.titulo} de Papela Atelier: papelería creativa y materiales de arte en Puebla.`,
+    description: seccion.partner
+      ? `${seccion.titulo} en Papela Atelier${seccion.descripcion ? `: ${seccion.descripcion}` : ""}. Piezas de creadores locales en Puebla.`
+      : `Explora la colección ${seccion.titulo} de Papela Atelier: papelería creativa y materiales de arte en Puebla.`,
     alternates: { canonical: `https://www.papela-atelier.com/productos/coleccion/${seccion.slug}` },
   };
 }
@@ -51,13 +54,42 @@ export default async function ColeccionPage({
           <ArrowLeftIcon className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
           Volver al catálogo
         </Link>
-        <h1 className="font-serif font-extralight text-[clamp(1.8rem,3.5vw,2.8rem)] text-[#403C3C]">
-          {seccion.titulo}
-        </h1>
-        {seccion.descripcion && (
-          <p className="font-sans text-[16px] text-[var(--color-muted)] -mt-1">
-            {seccion.descripcion}
-          </p>
+        {seccion.partner ? (
+          // Tienda de un Papela Partner: su logo y su marca, para que se
+          // reconozca que la pieza es de ese creador y no de Papela.
+          <div className="flex items-center gap-4 md:gap-6">
+            <PartnerLogo partner={seccion.partner} size={88} className="md:!w-[112px] md:!h-[112px]" />
+            <div className="min-w-0">
+              <span className="block font-sans text-xs font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-1">
+                Papela Partners
+              </span>
+              <h1 className="font-serif font-extralight text-[clamp(1.8rem,3.5vw,2.8rem)] text-[#403C3C] leading-tight">
+                {seccion.titulo}
+              </h1>
+              {seccion.descripcion && <p className="font-sans text-[16px] text-[var(--color-muted)]">{seccion.descripcion}</p>}
+              {instagramUrl(seccion.partner.instagram) && (
+                <a
+                  href={instagramUrl(seccion.partner.instagram)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block mt-1 font-sans text-[14px] font-semibold text-[var(--color-verde)] underline-offset-4 hover:underline"
+                >
+                  Síguelo en Instagram
+                </a>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <h1 className="font-serif font-extralight text-[clamp(1.8rem,3.5vw,2.8rem)] text-[#403C3C]">
+              {seccion.titulo}
+            </h1>
+            {seccion.descripcion && (
+              <p className="font-sans text-[16px] text-[var(--color-muted)] -mt-1">
+                {seccion.descripcion}
+              </p>
+            )}
+          </>
         )}
       </div>
 

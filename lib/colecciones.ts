@@ -1,4 +1,4 @@
-import type { ProductoPublico } from "./productos-publicos";
+import type { PartnerPublico, ProductoPublico } from "./productos-publicos";
 // Con extensión .ts: tests/colecciones.test.ts corre este módulo con
 // `node --test` (type stripping), que no resuelve imports sin extensión.
 import { esTagInterno } from "./tags-internos.ts";
@@ -15,7 +15,18 @@ export interface SeccionColeccion {
   slug: string;
   titulo: string;
   descripcion?: string;
+  /** Papela Partners: la colección es la tienda de este creador (su logo va arriba). */
+  partner?: PartnerPublico;
   productos: ProductoPublico[];
+}
+
+/** Link de Instagram a partir de lo que capturó el admin ("@marca", "marca" o la URL). */
+export function instagramUrl(v: string | null | undefined): string | null {
+  const t = (v ?? "").trim();
+  if (!t) return null;
+  if (/^https?:\/\//i.test(t)) return /instagram\.com/i.test(t) ? t : null;
+  const usuario = t.replace(/^@/, "").replace(/^(www\.)?instagram\.com\//i, "").replace(/\/.*$/, "");
+  return /^[a-z0-9._]{1,30}$/i.test(usuario) ? `https://instagram.com/${usuario}` : null;
 }
 
 // Leyenda corta bajo el título de cada colección (por slug). Un tag nuevo
@@ -60,6 +71,11 @@ export function slugColeccion(tag: string) {
 export function seccionesPorColeccion(productos: ProductoPublico[]): SeccionColeccion[] {
   const porColeccion = new Map<string, ProductoPublico[]>();
   const sinColeccion: ProductoPublico[] = [];
+  // La etiqueta de un partner es el slug de su marca: esa colección es su tienda.
+  const partnerPorTag = new Map<string, PartnerPublico>();
+  for (const p of productos) {
+    if (p.partner?.slug) partnerPorTag.set(p.partner.slug, p.partner);
+  }
   for (const p of productos) {
     // Los tags internos (sin-meta…) no son colecciones: se ignoran al agrupar,
     // así que un producto cuyo ÚNICO tag sea interno cae en "Más productos"
@@ -77,12 +93,18 @@ export function seccionesPorColeccion(productos: ProductoPublico[]): SeccionCole
     }
   }
 
+  // Las tiendas de los partners van después de las colecciones de Papela.
   const ordenadas = [
     ...ORDEN_COLECCIONES.filter((t) => porColeccion.has(t)),
-    ...[...porColeccion.keys()].filter((t) => !ORDEN_COLECCIONES.includes(t)),
+    ...[...porColeccion.keys()].filter((t) => !ORDEN_COLECCIONES.includes(t) && !partnerPorTag.has(t)),
+    ...[...porColeccion.keys()].filter((t) => !ORDEN_COLECCIONES.includes(t) && partnerPorTag.has(t)),
   ];
   const secciones: SeccionColeccion[] = ordenadas.map((tag) => {
     const slug = slugColeccion(tag);
+    const partner = partnerPorTag.get(tag);
+    if (partner) {
+      return { slug, titulo: partner.marca, descripcion: partner.descripcion || undefined, partner, productos: porColeccion.get(tag)! };
+    }
     return {
       slug,
       titulo: capitalizar(tag),
@@ -98,4 +120,48 @@ export function seccionesPorColeccion(productos: ProductoPublico[]): SeccionCole
     });
   }
   return secciones;
+}
+
+// ── Atajos del catálogo (dic-2026, dueño) ────────────────────────────────────
+// Chips junto al botón Categorías de /productos que saltan directo a las
+// secciones más buscadas. Lo que va en un atajo ya no se repite dentro de
+// Categorías. "Ilustradores" junta las tiendas de los Papela Partners, que en
+// la página van seguidas dentro de un mismo ancla.
+
+export const ANCLA_ILUSTRADORES = "ilustradores";
+
+export interface AtajoCatalogo {
+  slug: string;
+  titulo: string;
+}
+
+/**
+ * Atajos en su orden (solo los que hoy tienen productos) y las categorías que
+ * quedan para el botón Categorías. "Agendas" toma la primera colección cuyo
+ * slug empiece con "agenda" (cambia cada año: agendas-2027…).
+ */
+export function atajosCatalogo(secciones: SeccionColeccion[]): {
+  atajos: AtajoCatalogo[];
+  categorias: AtajoCatalogo[];
+} {
+  const atajos: AtajoCatalogo[] = [];
+  const usadas = new Set<string>();
+  const agendas = secciones.find((s) => !s.partner && s.slug.startsWith("agenda"));
+  if (agendas) {
+    atajos.push({ slug: agendas.slug, titulo: "Agendas" });
+    usadas.add(agendas.slug);
+  }
+  if (secciones.some((s) => s.partner)) {
+    atajos.push({ slug: ANCLA_ILUSTRADORES, titulo: "Ilustradores" });
+  }
+  for (const [slug, titulo] of [["stickers", "Stickers"], ["plumones", "Plumones"]] as const) {
+    if (secciones.some((s) => s.slug === slug && !s.partner)) {
+      atajos.push({ slug, titulo });
+      usadas.add(slug);
+    }
+  }
+  const categorias = secciones
+    .filter((s) => !s.partner && !usadas.has(s.slug))
+    .map(({ slug, titulo }) => ({ slug, titulo }));
+  return { atajos, categorias };
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seccionesPorColeccion, SIN_COLECCION } from "../lib/colecciones.ts";
+import { ANCLA_ILUSTRADORES, atajosCatalogo, instagramUrl, seccionesPorColeccion, SIN_COLECCION } from "../lib/colecciones.ts";
 import type { ProductoPublico } from "../lib/productos-publicos.ts";
 
 let n = 0;
@@ -69,4 +69,54 @@ test("bolsas y papel para envolver van justo después de libretas", () => {
     secciones.map((s) => s.slug),
     ["libretas", "bolsas-y-cajas-de-regalo", "papel-para-envolver", "stickers"],
   );
+});
+
+test("partners: su etiqueta es su tienda, con su marca y al final de las colecciones", () => {
+  const tania = { marca: "TaniaD", slug: "taniad", logo_url: null, descripcion: null, instagram: null };
+  const sticker = { ...producto(["taniad", "en-linea"]), partner: tania };
+  const libreta = producto(["libretas"]);
+  const otra = producto(["plumas"]);
+  const secs = seccionesPorColeccion([sticker, libreta, otra]);
+  assert.deepEqual(secs.map((s) => s.slug), ["libretas", "plumas", "taniad"]);
+  const suya = secs.find((s) => s.slug === "taniad")!;
+  assert.equal(suya.titulo, "TaniaD");
+  // Sin su línea capturada no se inventa una leyenda.
+  assert.equal(suya.descripcion, undefined);
+  assert.equal(suya.partner?.marca, "TaniaD");
+  assert.equal(secs.find((s) => s.slug === "libretas")!.partner, undefined);
+});
+
+test("instagramUrl acepta @usuario, usuario o la URL; rechaza otras ligas", () => {
+  assert.equal(instagramUrl("@cheeale"), "https://instagram.com/cheeale");
+  assert.equal(instagramUrl("tania.d_"), "https://instagram.com/tania.d_");
+  assert.equal(instagramUrl("instagram.com/cheeale/"), "https://instagram.com/cheeale");
+  assert.equal(instagramUrl("https://www.instagram.com/cheeale"), "https://www.instagram.com/cheeale");
+  assert.equal(instagramUrl("https://evil.com"), null);
+  assert.equal(instagramUrl(""), null);
+});
+
+test("atajos: Agendas, Ilustradores, Stickers y Plumones salen de Categorías", () => {
+  const tania = { marca: "TaniaD", slug: "taniad", logo_url: null, descripcion: null, instagram: null };
+  const secs = seccionesPorColeccion([
+    producto(["libretas"]),
+    producto(["agendas-2027"]),
+    producto(["stickers"]),
+    producto(["plumones"]),
+    producto(["carpetas"]),
+    { ...producto(["taniad"]), partner: tania },
+  ]);
+  const { atajos, categorias } = atajosCatalogo(secs);
+  assert.deepEqual(atajos, [
+    { slug: "agendas-2027", titulo: "Agendas" },
+    { slug: ANCLA_ILUSTRADORES, titulo: "Ilustradores" },
+    { slug: "stickers", titulo: "Stickers" },
+    { slug: "plumones", titulo: "Plumones" },
+  ]);
+  assert.deepEqual(categorias.map((c) => c.slug), ["libretas", "carpetas"]);
+});
+
+test("atajos: sin productos de un atajo, ese chip no sale", () => {
+  const { atajos, categorias } = atajosCatalogo(seccionesPorColeccion([producto(["libretas"]), producto(["stickers"])]));
+  assert.deepEqual(atajos.map((a) => a.titulo), ["Stickers"]);
+  assert.deepEqual(categorias.map((c) => c.slug), ["libretas"]);
 });

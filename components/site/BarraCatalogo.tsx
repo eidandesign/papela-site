@@ -15,16 +15,25 @@ type Opcion =
   | { tipo: "producto"; id: string; producto: ProductoConColecciones };
 
 /**
- * Barra de /productos: el botón "Categorías" despliega todas las secciones
- * (cada una salta a su carrusel con el ancla #<slug>) y el buscador sugiere
- * categorías y productos mientras se escribe (lib/busqueda-catalogo.ts). Un
- * producto elegido abre su panel, igual que tocar su tarjeta.
+ * Barra de /productos: el botón "Categorías" despliega las secciones que no
+ * tienen atajo, los chips de atajo (Agendas, Ilustradores, Stickers, Plumones —
+ * `atajosCatalogo()` en lib/colecciones.ts) saltan directo a la suya, y el
+ * buscador sugiere categorías y productos mientras se escribe
+ * (lib/busqueda-catalogo.ts). Todo salta a su carrusel con el ancla #<slug>.
+ * Un producto elegido abre su panel, igual que tocar su tarjeta.
  */
 export default function BarraCatalogo({
   secciones,
+  atajos,
+  categorias,
   productos,
 }: {
+  /** Todas las secciones (las sugiere el buscador). */
   secciones: { slug: string; titulo: string }[];
+  /** Chips junto a Categorías. */
+  atajos: { slug: string; titulo: string }[];
+  /** Lo que queda dentro del botón Categorías. */
+  categorias: { slug: string; titulo: string }[];
   productos: ProductoConColecciones[];
 }) {
   const abrirProducto = useProductDrawerStore((s) => s.open);
@@ -40,12 +49,12 @@ export default function BarraCatalogo({
   useEffect(() => {
     const leer = () => {
       const slug = decodeURIComponent(window.location.hash.slice(1));
-      if (secciones.some((s) => s.slug === slug)) setActiva(slug);
+      if ([...secciones, ...atajos].some((s) => s.slug === slug)) setActiva(slug);
     };
     leer();
     window.addEventListener("hashchange", leer);
     return () => window.removeEventListener("hashchange", leer);
-  }, [secciones]);
+  }, [secciones, atajos]);
 
   // ── Buscador ──
   const [texto, setTexto] = useState("");
@@ -121,7 +130,9 @@ export default function BarraCatalogo({
   const listaId = `${uid}-sugerencias`;
 
   return (
-    <div className="relative w-[90%] mx-auto mb-2 flex gap-2 sm:gap-3">
+    // Desde lg: Categorías · atajos · buscador en una fila. En menos, Categorías
+    // y el buscador arriba y los atajos abajo, en una fila que se desliza.
+    <div className="relative w-[90%] mx-auto mb-2 flex flex-wrap items-center gap-2 sm:gap-3">
       {/* Categorías */}
       <div ref={menuRef} className="relative shrink-0">
         <button
@@ -143,7 +154,7 @@ export default function BarraCatalogo({
         {menuAbierto && (
           <nav id={`${uid}-categorias`} aria-label="Categorías del catálogo" className={`${panel} left-0 w-[min(300px,85vw)] max-h-[60vh]`}>
             <ul>
-              {secciones.map((s) => {
+              {categorias.map((s) => {
                 const on = activa === s.slug;
                 return (
                   <li key={s.slug}>
@@ -175,6 +186,36 @@ export default function BarraCatalogo({
           </nav>
         )}
       </div>
+
+      {/* Atajos: las secciones más buscadas, fuera del botón Categorías */}
+      {atajos.length > 0 && (
+        <nav
+          aria-label="Atajos del catálogo"
+          className="order-3 lg:order-none basis-full lg:basis-auto flex gap-2 overflow-x-auto p-0.5 [scrollbar-width:none]"
+        >
+          {atajos.map((a) => {
+            const on = activa === a.slug;
+            return (
+              <a
+                key={a.slug}
+                href={`#${a.slug}`}
+                aria-current={on ? "location" : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  irASeccion(a.slug);
+                }}
+                className={`shrink-0 inline-flex items-center rounded-full border-[1.5px] border-[var(--color-verde)] px-4 h-10 lg:h-12 lg:px-5 font-sans text-[14px] lg:text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-verde)] ${
+                  on
+                    ? "bg-[var(--color-verde)] text-[var(--color-cremita)]"
+                    : "bg-transparent text-[var(--color-verde)] hover:bg-[var(--color-verde)]/10"
+                }`}
+              >
+                {a.titulo}
+              </a>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Buscador con autocompletado (combobox) */}
       {/* En celular las sugerencias toman todo el ancho de la barra (no solo el del

@@ -7,7 +7,17 @@ const ADMIN_API = process.env.ADMIN_API_URL || "https://admin.papela-atelier.com
 // La API pública del admin devuelve lo que se muestra en la tienda en línea
 // (productos con el tag interno `en-linea`, de cualquier categoría) con su array de
 // `tags` (la colección). Por metro: `unidad: "metro"` y `stock` en metros enteros.
-export type ProductoPublico = Producto & { tags?: string[] };
+/** Papela Partners: la marca que hizo la pieza (solo datos de vitrina). */
+export type PartnerPublico = {
+  marca: string;
+  /** Su colección: /productos/coleccion/<slug>. */
+  slug: string | null;
+  logo_url: string | null;
+  descripcion: string | null;
+  instagram: string | null;
+};
+
+export type ProductoPublico = Producto & { tags?: string[]; partner?: PartnerPublico | null };
 
 // Shape crudo que devuelve la API pública del admin.
 interface ProductoApi {
@@ -25,6 +35,7 @@ interface ProductoApi {
   tamano?: string | null;
   unidad?: string | null;
   variaciones?: (Variacion & { stock: number })[] | null;
+  partner?: PartnerPublico | null;
 }
 
 /**
@@ -53,6 +64,7 @@ function normalizar(p: ProductoApi): ProductoPublico {
     precio_max: p.precio_max,
     tags: p.tags,
     unidad: unidadDe(p.unidad),
+    partner: p.partner ?? null,
   };
 }
 

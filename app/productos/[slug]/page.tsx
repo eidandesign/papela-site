@@ -7,6 +7,7 @@ import { esPorMetro } from "@/lib/unidad";
 import { fotosDe } from "@/lib/fotos";
 import { jpegParaTerceros } from "@/lib/imagen-terceros";
 import FichaCompra from "@/components/site/FichaCompra";
+import PartnerLogo from "@/components/site/PartnerLogo";
 import { SITE_URL } from "@/lib/site";
 import ViewContentTracker from "@/components/site/ViewContentTracker";
 import type { ProductoFeedApi } from "@/lib/feed/catalogo";
@@ -161,10 +162,23 @@ export default async function ProductoPage({
         unidad={unidad}
         encabezado={
           <>
-            {producto.categoria && (
-              <span className="text-xs font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-3">
-                {producto.categoria}
-              </span>
+            {publico?.partner?.slug ? (
+              // Pieza de un Papela Partner: lleva a su tienda (su colección).
+              <Link
+                href={`/productos/coleccion/${publico.partner.slug}`}
+                className="group inline-flex items-center gap-2 mb-3 self-start"
+              >
+                <PartnerLogo partner={publico.partner} size={28} />
+                <span className="text-xs font-semibold uppercase tracking-widest text-[var(--color-terracota)] underline-offset-4 group-hover:underline">
+                  Hecho por {publico.partner.marca}
+                </span>
+              </Link>
+            ) : (
+              producto.categoria && (
+                <span className="text-xs font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-3">
+                  {producto.categoria}
+                </span>
+              )
             )}
             <h1 className="font-serif font-extralight text-[clamp(2rem,4vw,3rem)] text-[#403C3C] leading-tight mb-4">
               {producto.nombre}
