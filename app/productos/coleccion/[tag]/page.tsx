@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon } from "@heroicons/react/24/solid";
 import { getProductosPublicos } from "@/lib/productos-publicos";
-import { instagramUrl, seccionesPorColeccion } from "@/lib/colecciones";
+import { seccionesPorColeccion } from "@/lib/colecciones";
 import ColeccionGrid from "@/components/site/ColeccionGrid";
-import PartnerLogo from "@/components/site/PartnerLogo";
+import PartnerHeader from "@/components/site/partners/PartnerHeader";
+import { jpegParaTerceros } from "@/lib/imagen-terceros";
 
 export const revalidate = 60;
 
@@ -23,12 +24,19 @@ export async function generateMetadata({
   const { tag } = await params;
   const seccion = await getSeccion(tag);
   if (!seccion) return { title: "Colección no encontrada" };
-  return {
-    title: { absolute: `${seccion.titulo} — Papela Atelier` },
-    description: seccion.partner
+  const titulo = `${seccion.titulo} — Papela Atelier`;
+  const descripcion = seccion.partner
       ? `${seccion.titulo} en Papela Atelier${seccion.descripcion ? `: ${seccion.descripcion}` : ""}. Piezas de creadores locales en Puebla.`
-      : `Explora la colección ${seccion.titulo} de Papela Atelier: papelería creativa y materiales de arte en Puebla.`,
-    alternates: { canonical: `https://www.papela-atelier.com/productos/coleccion/${seccion.slug}` },
+      : `Explora la colección ${seccion.titulo} de Papela Atelier: papelería creativa y materiales de arte en Puebla.`;
+  const url = `https://www.papela-atelier.com/productos/coleccion/${seccion.slug}`;
+  return {
+    title: { absolute: titulo },
+    description: descripcion,
+    alternates: { canonical: url },
+    // La portada del partner también es la vista previa al compartir su tienda.
+    ...(seccion.partner?.portada_url
+      ? { openGraph: { title: titulo, description: descripcion, url, images: [{ url: jpegParaTerceros(seccion.partner.portada_url), alt: seccion.titulo }] } }
+      : {}),
   };
 }
 
@@ -46,7 +54,7 @@ export default async function ColeccionPage({
     // con ~30 px de aire antes de "Volver al catálogo" (dic-2026, dueño).
     <div className="pt-[172px] md:pt-[204px] pb-20">
       {/* ── Encabezado compacto ── */}
-      <div className="w-[90%] mx-auto mb-6 md:mb-8">
+      <div className={`w-[90%] mx-auto ${seccion.partner ? "mb-10 md:mb-14" : "mb-6 md:mb-8"}`}>
         <Link
           href="/productos"
           className="group inline-flex items-center gap-1.5 font-sans text-[14px] font-medium text-[var(--color-verde)] mb-3"
@@ -55,30 +63,9 @@ export default async function ColeccionPage({
           Volver al catálogo
         </Link>
         {seccion.partner ? (
-          // Tienda de un Papela Partner: su logo y su marca, para que se
-          // reconozca que la pieza es de ese creador y no de Papela.
-          <div className="flex items-center gap-4 md:gap-6">
-            <PartnerLogo partner={seccion.partner} size={88} className="md:!w-[112px] md:!h-[112px]" />
-            <div className="min-w-0">
-              <span className="block font-sans text-xs font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-1">
-                Papela Partners
-              </span>
-              <h1 className="font-serif font-extralight text-[clamp(1.8rem,3.5vw,2.8rem)] text-[#403C3C] leading-tight">
-                {seccion.titulo}
-              </h1>
-              {seccion.descripcion && <p className="font-sans text-[16px] text-[var(--color-muted)]">{seccion.descripcion}</p>}
-              {instagramUrl(seccion.partner.instagram) && (
-                <a
-                  href={instagramUrl(seccion.partner.instagram)!}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block mt-1 font-sans text-[14px] font-semibold text-[var(--color-verde)] underline-offset-4 hover:underline"
-                >
-                  Síguelo en Instagram
-                </a>
-              )}
-            </div>
-          </div>
+          // Tienda de un Papela Partner: su portada con su logo y su marca
+          // al centro, para que la página se sienta suya y no de Papela.
+          <PartnerHeader partner={seccion.partner} descripcion={seccion.descripcion} piezas={seccion.productos.length} />
         ) : (
           <>
             <h1 className="font-serif font-extralight text-[clamp(1.8rem,3.5vw,2.8rem)] text-[#403C3C]">

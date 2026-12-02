@@ -6,12 +6,12 @@
 // JPEG GEMELA del mismo nombre (lib/imagen-formato.ts del admin). El sitio
 // muestra el WebP; a los terceros, que no siempre aceptan WebP, se les manda
 // la gemela. Solo aplica a los nombres que genera el admin
-// (`<ms>-<azar>.webp`, con prefijo sellos/ o clases/): un WebP subido de otra
+// (`<ms>-<azar>.webp`, con prefijo sellos/, clases/ o partners/): un WebP subido de otra
 // forma no tiene gemela y se manda tal cual.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const WEBP_CON_GEMELA =
-  /\/storage\/v1\/object\/public\/producto-imagenes\/(?:(?:sellos|clases)\/)?\d{13}-[a-z0-9]+\.webp$/i;
+  /\/storage\/v1\/object\/public\/producto-imagenes\/(?:(?:sellos|clases|partners)\/)?\d{13}-[a-z0-9]+\.webp$/i;
 
 export function jpegParaTerceros(url: string): string;
 export function jpegParaTerceros(url: string | null | undefined): string | null;

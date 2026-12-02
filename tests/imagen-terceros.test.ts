@@ -8,6 +8,8 @@ test("un WebP generado por el admin se cambia por su gemela JPEG", () => {
   assert.equal(jpegParaTerceros(`${B}/1796068728000-k3j2ab.webp`), `${B}/1796068728000-k3j2ab.jpg`);
   assert.equal(jpegParaTerceros(`${B}/sellos/1796068728000-k3j2ab.webp`), `${B}/sellos/1796068728000-k3j2ab.jpg`);
   assert.equal(jpegParaTerceros(`${B}/clases/1796068728000-k3j2ab.webp`), `${B}/clases/1796068728000-k3j2ab.jpg`);
+  // Portada de un partner
+  assert.equal(jpegParaTerceros(`${B}/partners/1796068728000-k3j2ab.webp`), `${B}/partners/1796068728000-k3j2ab.jpg`);
 });
 
 test("lo demás se manda tal cual", () => {

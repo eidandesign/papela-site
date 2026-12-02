@@ -13,6 +13,8 @@ export type PartnerPublico = {
   /** Su colección: /productos/coleccion/<slug>. */
   slug: string | null;
   logo_url: string | null;
+  /** Imagen de fondo del encabezado de su tienda (opcional). */
+  portada_url?: string | null;
   descripcion: string | null;
   instagram: string | null;
 };

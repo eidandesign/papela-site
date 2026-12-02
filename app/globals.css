@@ -794,3 +794,14 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .boton-mas-texto { transition: none; }
 }
+
+/* Tienda de un Papela Partner (PartnerHeader): la portada se asienta desde un
+   zoom ligero y el contenido sube en cascada (--d). fill-mode backwards para no
+   dejar transform en reposo (un ancestro con transform atrapa lo fixed). */
+@keyframes partner-hero-portada { from { transform: scale(1.06); } to { transform: none; } }
+@keyframes partner-hero-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.partner-hero-portada { animation: partner-hero-portada 1.4s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.partner-hero-in { animation: partner-hero-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .partner-hero-portada, .partner-hero-in { animation: none !important; }
+}
