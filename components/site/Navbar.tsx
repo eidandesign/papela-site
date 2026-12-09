@@ -254,7 +254,8 @@ export default function SiteNavbar() {
       pathname.includes("/checkout") ||
       // Páginas de resultado de pago (tienda, talleres, clases): fondo claro.
       pathname.includes("/pago/") ||
-      pathname.startsWith("/productos/coleccion/") ||
+      // Colecciones, tiendas de partners y fichas de producto: fondo claro.
+      pathname.startsWith("/productos/") ||
       pathname === "/privacidad" ||
       pathname === "/terminos" ||
       pathname === "/club-creativo/tarjeta");

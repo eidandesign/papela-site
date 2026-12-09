@@ -126,7 +126,7 @@ export default async function ProductoPage({
   };
 
   return (
-    <section className="w-[90%] mx-auto pt-28 md:pt-32 pb-20">
+    <section className="w-[90%] mx-auto pt-[196px] md:pt-[228px] pb-20">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -140,7 +140,7 @@ export default async function ProductoPage({
 
       <Link
         href="/productos"
-        className="inline-flex items-center gap-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-verde)] transition-colors mb-8"
+        className="inline-flex items-center gap-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-verde)] transition-colors mb-2"
       >
         ← Volver al catálogo
       </Link>
