@@ -19,7 +19,12 @@ export type PartnerPublico = {
   instagram: string | null;
 };
 
-export type ProductoPublico = Producto & { tags?: string[]; partner?: PartnerPublico | null };
+export type ProductoPublico = Producto & {
+  tags?: string[];
+  partner?: PartnerPublico | null;
+  /** Marca capturada en el inventario (MUJI, Pentel…); null si no tiene. */
+  marca?: string | null;
+};
 
 // Shape crudo que devuelve la API pública del admin.
 interface ProductoApi {
@@ -38,6 +43,7 @@ interface ProductoApi {
   unidad?: string | null;
   variaciones?: (Variacion & { stock: number })[] | null;
   partner?: PartnerPublico | null;
+  marca?: string | null;
 }
 
 /**
@@ -67,6 +73,7 @@ function normalizar(p: ProductoApi): ProductoPublico {
     tags: p.tags,
     unidad: unidadDe(p.unidad),
     partner: p.partner ?? null,
+    marca: p.marca ?? null,
   };
 }
 

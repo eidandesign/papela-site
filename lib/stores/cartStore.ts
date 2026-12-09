@@ -22,7 +22,8 @@ export interface CartItem {
 
 export type TipoEnvio = "recoger" | "envio";
 
-export const COSTO_ENVIO = 80;
+import { COSTO_ENVIO } from "@/lib/tienda/envio";
+export { COSTO_ENVIO };
 
 /**
  * Clave única de una línea del carrito. Un producto sin variación usa su id;

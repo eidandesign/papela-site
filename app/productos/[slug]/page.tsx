@@ -12,6 +12,8 @@ import { SITE_URL } from "@/lib/site";
 import ViewContentTracker from "@/components/site/ViewContentTracker";
 import type { ProductoFeedApi } from "@/lib/feed/catalogo";
 import { logger } from "@/lib/logger";
+import { envioYDevoluciones, marcaDeProducto } from "@/lib/producto-jsonld";
+import { COSTO_ENVIO } from "@/lib/tienda/envio";
 
 export const revalidate = 60;
 
@@ -100,6 +102,7 @@ export default async function ProductoPage({
   const enStock = stock > 0;
   const conVariantes = await tieneVariantes(producto.id);
 
+  const marca = marcaDeProducto(publico);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -107,7 +110,8 @@ export default async function ProductoPage({
     description: producto.descripcion ?? undefined,
     image: jpegParaTerceros(producto.imagen_url) ?? undefined,
     category: producto.categoria ?? undefined,
-    brand: { "@type": "Brand", name: "Papela Atelier" },
+    // Marca real: la del partner o la del inventario, no siempre Papela.
+    brand: marca ? { "@type": "Brand", name: marca } : undefined,
     offers: {
       "@type": "Offer",
       price: producto.precio,
@@ -117,6 +121,7 @@ export default async function ProductoPage({
         : "https://schema.org/OutOfStock",
       url: `${SITE_URL}/productos/${producto.slug ?? producto.id}`,
       seller: { "@type": "Organization", name: "Papela Atelier" },
+      ...envioYDevoluciones(COSTO_ENVIO),
     },
   };
 
