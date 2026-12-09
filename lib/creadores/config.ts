@@ -58,7 +58,7 @@ export const REGLAMENTO: { grupo: string; reglas: { titulo: string; texto: strin
       {
         titulo: "Pagos mensuales.",
         texto:
-          "El corte es el último día del mes. Papela paga el 70% por transferencia, con su reporte, en los primeros 5 días hábiles del mes siguiente. En ventas con tarjeta, la comisión de la terminal se descuenta del pago del creador.",
+          "El corte es el último día del mes. Papela paga el 70% por transferencia, con su reporte, en los primeros 5 días hábiles del mes siguiente. La comisión de la terminal y la del pago en línea las absorbe Papela.",
       },
     ],
   },

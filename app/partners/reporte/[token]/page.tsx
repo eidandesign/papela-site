@@ -352,8 +352,8 @@ export default async function ReportePartner({ params }: { params: Promise<{ tok
         )}
 
         <p className="mt-8 font-sans text-[13px] leading-[19px] text-[var(--color-muted)] max-w-2xl">
-          Papela se queda con el {n(r.comision_pct)}% de cada venta y te paga el resto. En ventas con tarjeta se descuenta la
-          comisión de la terminal. Las promociones de Papela no aplican a tus piezas.
+          Papela se queda con el {n(r.comision_pct)}% de cada venta y te paga el resto. La comisión de la terminal y del pago
+          en línea la absorbe Papela. Las promociones de Papela no aplican a tus piezas.
         </p>
       </div>
     </>

@@ -65,7 +65,7 @@ export default async function ColeccionPage({
         {seccion.partner ? (
           // Tienda de un Papela Partner: su portada con su logo y su marca
           // al centro, para que la página se sienta suya y no de Papela.
-          <PartnerHeader partner={seccion.partner} descripcion={seccion.descripcion} piezas={seccion.productos.length} />
+          <PartnerHeader partner={seccion.partner} descripcion={seccion.descripcion} />
         ) : (
           <>
             <h1 className="font-serif font-extralight text-[clamp(1.8rem,3.5vw,2.8rem)] text-[#403C3C]">
