@@ -15,6 +15,7 @@ import { waHref } from "@/lib/whatsapp";
 import WhatsAppLink, { trackWhatsApp } from "./WhatsAppLink";
 import TrackedLink from "./TrackedLink";
 import Image from "next/image";
+import { copiarTexto } from "./club/clubTipos";
 
 // En dev el endpoint vive en el admin local; en producción, en el deployado
 // (mismo criterio que page.tsx y opengraph-image.tsx; NODE_ENV se sustituye
@@ -46,7 +47,12 @@ type Cotizacion = {
   descuento: number;
   total: number;
   pagado: number;
+  // Datos del negocio para depositar (los captura el admin en Proyectos →
+  // «Datos para depósito»). null o ausente = no se muestra la sección.
+  deposito?: Deposito | null;
 };
+
+type Deposito = { banco: string; titular: string; clabe: string; cuenta: string; tarjeta: string; nota: string };
 
 function fmt(n: number) {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
@@ -365,6 +371,126 @@ function ItemFoto({ imagen, label, conImagenes }: { imagen?: string; label: stri
 
 // ── Documento ──
 
+// ── Datos para el depósito ──
+// Cada dato con su botón de copiar (el cliente lo pega en la app de su banco)
+// y uno para copiar todo junto. Los números se copian SIN espacios: varias
+// apps de banco rechazan la CLABE con espacios; en pantalla van de 4 en 4
+// para leerlos. El folio va como concepto para identificar el pago.
+
+const agrupar = (d: string) => d.replace(/(\d{4})(?=\d)/g, "$1 ");
+
+function IconoCopiar() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="8" y="8" width="12" height="12" rx="2.5" />
+      <path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" />
+    </svg>
+  );
+}
+
+function IconoListo() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+function useCopiado() {
+  const [copiado, setCopiado] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  async function copiar(clave: string, texto: string) {
+    if (!(await copiarTexto(texto))) return;
+    setCopiado(clave);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopiado(null), 1800);
+  }
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  return { copiado, copiar };
+}
+
+function DatosDeposito({ deposito, folio, montos }: {
+  deposito: Deposito;
+  folio: string;
+  montos: { etiqueta: string; valor: number }[];
+}) {
+  const { copiado, copiar } = useCopiado();
+  const filas: { clave: string; etiqueta: string; mostrar: string; copiar: string; numero?: boolean }[] = [
+    deposito.banco && { clave: "banco", etiqueta: "Banco", mostrar: deposito.banco, copiar: deposito.banco },
+    deposito.titular && { clave: "titular", etiqueta: "Titular", mostrar: deposito.titular, copiar: deposito.titular },
+    deposito.clabe && { clave: "clabe", etiqueta: "CLABE interbancaria", mostrar: agrupar(deposito.clabe), copiar: deposito.clabe, numero: true },
+    deposito.cuenta && { clave: "cuenta", etiqueta: "Número de cuenta", mostrar: agrupar(deposito.cuenta), copiar: deposito.cuenta, numero: true },
+    deposito.tarjeta && { clave: "tarjeta", etiqueta: "Número de tarjeta", mostrar: agrupar(deposito.tarjeta), copiar: deposito.tarjeta, numero: true },
+    folio && { clave: "concepto", etiqueta: "Concepto", mostrar: folio, copiar: folio },
+  ].filter(Boolean) as { clave: string; etiqueta: string; mostrar: string; copiar: string; numero?: boolean }[];
+
+  const todo = [
+    "Datos para depósito — Papela Atelier",
+    ...filas.map((f) => `${f.etiqueta}: ${f.copiar}`),
+    ...montos.map((m) => `${m.etiqueta}: ${fmt(m.valor)}`),
+  ].join("\n");
+
+  return (
+    <section className="cot-rise bg-white rounded-[24px] border border-[var(--color-border)] px-6 sm:px-10 py-8 sm:py-10 print:rounded-none print:border-0" style={{ animationDelay: "0.45s" }}>
+      <div className="flex items-start justify-between gap-4 flex-wrap mb-6">
+        <div>
+          <h2 className="font-serif text-2xl text-[var(--color-verde)]">Datos para tu depósito</h2>
+          <p className="text-sm text-[var(--color-muted)] mt-1">Toca un dato para copiarlo y pégalo en la app de tu banco.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => copiar("todo", todo)}
+          className="print:hidden inline-flex items-center gap-2 min-h-11 px-4 rounded-full border-[1.5px] border-[var(--color-verde)] text-[var(--color-verde)] text-sm font-semibold hover:bg-[var(--color-verde)] hover:text-[var(--color-cremita)] transition-colors"
+        >
+          {copiado === "todo" ? <IconoListo /> : <IconoCopiar />}
+          {copiado === "todo" ? "Datos copiados" : "Copiar todo"}
+        </button>
+      </div>
+
+      <dl className="divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+        {filas.map((f) => (
+          <div key={f.clave} className="py-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <dt className="text-xs text-[var(--color-muted)]">{f.etiqueta}</dt>
+              <dd className={`text-[15px] text-[var(--color-text)] mt-0.5 ${f.numero ? "font-semibold tabular-nums tracking-wide whitespace-nowrap" : "font-medium break-words"}`}>
+                {f.mostrar}
+              </dd>
+            </div>
+            <button
+              type="button"
+              onClick={() => copiar(f.clave, f.copiar)}
+              aria-label={copiado === f.clave ? `${f.etiqueta} copiado` : `Copiar ${f.etiqueta}`}
+              className={`print:hidden flex-shrink-0 inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-3.5 max-sm:px-0 rounded-full text-sm font-semibold transition-colors ${
+                copiado === f.clave
+                  ? "bg-[var(--color-verde)] text-[var(--color-cremita)]"
+                  : "bg-[var(--color-cremita)] text-[var(--color-verde)] hover:bg-[var(--color-verde)] hover:text-[var(--color-cremita)]"
+              }`}
+            >
+              {copiado === f.clave ? <IconoListo /> : <IconoCopiar />}
+              {/* En celular solo el ícono: así la CLABE cabe en una línea. */}
+              <span aria-hidden="true" className="max-sm:hidden">{copiado === f.clave ? "Copiado" : "Copiar"}</span>
+            </button>
+          </div>
+        ))}
+      </dl>
+
+      {montos.length > 0 && (
+        <div className="mt-5 space-y-1.5">
+          {montos.map((m, i) => (
+            <div key={m.etiqueta} className={`flex justify-between gap-3 ${i === 0 ? "text-[15px] font-semibold text-[var(--color-verde)]" : "text-sm text-[var(--color-muted)]"}`}>
+              <span>{m.etiqueta}</span>
+              <span className="tabular-nums">{fmt(m.valor)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {deposito.nota && <p className="mt-5 text-sm text-[var(--color-text)] leading-relaxed">{deposito.nota}</p>}
+      <p className="sr-only" aria-live="polite">{copiado ? "Copiado al portapapeles" : ""}</p>
+    </section>
+  );
+}
+
 export default function CotizacionDoc() {
   const params = useParams<{ token: string }>();
   const token = params?.token;
@@ -585,6 +711,22 @@ export default function CotizacionDoc() {
             Precios en pesos mexicanos (MXN). Cotización válida por 15 días a partir de su emisión.
           </p>
         </section>
+
+        {/* ── Datos para el depósito ── */}
+        {cot.deposito && restante > 0.005 && (
+          <DatosDeposito
+            deposito={cot.deposito}
+            folio={cot.folio}
+            montos={
+              hayAnticipo
+                ? [{ etiqueta: "Restante por pagar", valor: restante }]
+                : [
+                    { etiqueta: "Anticipo del 50%", valor: Math.round(cot.total * 50) / 100 },
+                    { etiqueta: "Total de la cotización", valor: cot.total },
+                  ]
+            }
+          />
+        )}
 
         {/* ── Timeline ── */}
         <section className="cot-rise bg-white rounded-[24px] border border-[var(--color-border)] px-6 sm:px-10 py-8 sm:py-10 print:rounded-none print:border-0" style={{ animationDelay: "0.5s" }}>
