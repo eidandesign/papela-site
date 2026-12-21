@@ -372,10 +372,9 @@ function ItemFoto({ imagen, label, conImagenes }: { imagen?: string; label: stri
 // ── Documento ──
 
 // ── Datos para el depósito ──
-// Cada dato con su botón de copiar (el cliente lo pega en la app de su banco)
-// y uno para copiar todo junto. Los números se copian SIN espacios: varias
-// apps de banco rechazan la CLABE con espacios; en pantalla van de 4 en 4
-// para leerlos. El folio va como concepto para identificar el pago.
+// En forma de tarjeta de banco. Solo se copian el titular y los números (es lo
+// que pide la app del banco); el banco solo se lee. Los números se copian SIN
+// espacios: varias apps rechazan la CLABE con espacios; en pantalla van de 4 en 4.
 
 const agrupar = (d: string) => d.replace(/(\d{4})(?=\d)/g, "$1 ");
 
@@ -409,83 +408,104 @@ function useCopiado() {
   return { copiado, copiar };
 }
 
-function DatosDeposito({ deposito, folio, montos }: {
+function BotonCopiar({ etiqueta, copiado, onClick }: { etiqueta: string; copiado: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={copiado ? `${etiqueta} copiado` : `Copiar ${etiqueta}`}
+      title={copiado ? "Copiado" : "Copiar"}
+      className={`print:hidden flex-shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-cremita)] ${
+        copiado
+          ? "bg-[var(--color-cremita)] text-[var(--color-verde)]"
+          : "bg-[color-mix(in_srgb,var(--color-verde)_82%,white)] text-[var(--color-cremita)] hover:bg-[var(--color-cremita)] hover:text-[var(--color-verde)]"
+      }`}
+    >
+      {copiado ? <IconoListo /> : <IconoCopiar />}
+    </button>
+  );
+}
+
+function DatosDeposito({ deposito, montos }: {
   deposito: Deposito;
-  folio: string;
   montos: { etiqueta: string; valor: number }[];
 }) {
   const { copiado, copiar } = useCopiado();
-  const filas: { clave: string; etiqueta: string; mostrar: string; copiar: string; numero?: boolean }[] = [
-    deposito.banco && { clave: "banco", etiqueta: "Banco", mostrar: deposito.banco, copiar: deposito.banco },
-    deposito.titular && { clave: "titular", etiqueta: "Titular", mostrar: deposito.titular, copiar: deposito.titular },
-    deposito.clabe && { clave: "clabe", etiqueta: "CLABE interbancaria", mostrar: agrupar(deposito.clabe), copiar: deposito.clabe, numero: true },
-    deposito.cuenta && { clave: "cuenta", etiqueta: "Número de cuenta", mostrar: agrupar(deposito.cuenta), copiar: deposito.cuenta, numero: true },
-    deposito.tarjeta && { clave: "tarjeta", etiqueta: "Número de tarjeta", mostrar: agrupar(deposito.tarjeta), copiar: deposito.tarjeta, numero: true },
-    folio && { clave: "concepto", etiqueta: "Concepto", mostrar: folio, copiar: folio },
-  ].filter(Boolean) as { clave: string; etiqueta: string; mostrar: string; copiar: string; numero?: boolean }[];
-
-  const todo = [
-    "Datos para depósito — Papela Atelier",
-    ...filas.map((f) => `${f.etiqueta}: ${f.copiar}`),
-    ...montos.map((m) => `${m.etiqueta}: ${fmt(m.valor)}`),
-  ].join("\n");
+  const numeros = [
+    { clave: "tarjeta", etiqueta: "Número de tarjeta", valor: deposito.tarjeta },
+    { clave: "clabe", etiqueta: "CLABE interbancaria", valor: deposito.clabe },
+    { clave: "cuenta", etiqueta: "Número de cuenta", valor: deposito.cuenta },
+  ].filter((n) => n.valor);
 
   return (
     <section className="cot-rise bg-white rounded-[24px] border border-[var(--color-border)] px-6 sm:px-10 py-8 sm:py-10 print:rounded-none print:border-0" style={{ animationDelay: "0.45s" }}>
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-6">
-        <div>
-          <h2 className="font-serif text-2xl text-[var(--color-verde)]">Datos para tu depósito</h2>
-          <p className="text-sm text-[var(--color-muted)] mt-1">Toca un dato para copiarlo y pégalo en la app de tu banco.</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => copiar("todo", todo)}
-          className="print:hidden inline-flex items-center gap-2 min-h-11 px-4 rounded-full border-[1.5px] border-[var(--color-verde)] text-[var(--color-verde)] text-sm font-semibold hover:bg-[var(--color-verde)] hover:text-[var(--color-cremita)] transition-colors"
+      <h2 className="font-serif text-2xl text-[var(--color-verde)]">Datos para tu depósito</h2>
+      <p className="text-sm text-[var(--color-muted)] mt-1 mb-6 print:hidden">Copia el número y el titular, y pégalos en la app de tu banco.</p>
+
+      <div className="grid gap-8 md:grid-cols-[minmax(0,384px)_minmax(0,1fr)] md:gap-10 md:items-center">
+        {/* La tarjeta: alto mínimo con la proporción de una de banco (1.586);
+            crece si hay más de un número. */}
+        <div
+          className="relative rounded-[20px] bg-[var(--color-verde)] text-[var(--color-cremita)] min-h-[204px] sm:min-h-[242px] w-full max-w-[384px] max-sm:-mx-2 max-sm:w-[calc(100%+16px)] mx-auto md:mx-0 p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_16px_32px_rgba(18,83,92,0.24)] print:shadow-none"
         >
-          {copiado === "todo" ? <IconoListo /> : <IconoCopiar />}
-          {copiado === "todo" ? "Datos copiados" : "Copiar todo"}
-        </button>
-      </div>
+          {/* El trazo de la portada, muy tenue, como fondo de la tarjeta. */}
+          <svg viewBox="-67 133 1526 294" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="absolute inset-0 w-full h-full rounded-[20px] overflow-hidden pointer-events-none">
+            <path
+              d="M864.984 271.314C876.502 294.712 907.345 334.037 995.323 300.643C1104.1 259.357 1331.53 279.964 1457.77 390.325M864.984 271.314C862.261 265.785 860.617 261.143 859.555 258.563C856.233 250.495 861.138 246.328 865.113 247.716C867.789 248.648 870.875 251.417 869.083 258.563C867.993 262.897 866.624 267.156 864.984 271.314ZM864.984 271.314C779.94 487.307 -39.135 506.19 -66.2061 133.911"
+              stroke="currentColor"
+              strokeOpacity="0.14"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+          </svg>
 
-      <dl className="divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
-        {filas.map((f) => (
-          <div key={f.clave} className="py-3.5 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <dt className="text-xs text-[var(--color-muted)]">{f.etiqueta}</dt>
-              <dd className={`text-[15px] text-[var(--color-text)] mt-0.5 ${f.numero ? "font-semibold tabular-nums tracking-wide whitespace-nowrap" : "font-medium break-words"}`}>
-                {f.mostrar}
-              </dd>
-            </div>
-            <button
-              type="button"
-              onClick={() => copiar(f.clave, f.copiar)}
-              aria-label={copiado === f.clave ? `${f.etiqueta} copiado` : `Copiar ${f.etiqueta}`}
-              className={`print:hidden flex-shrink-0 inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-3.5 max-sm:px-0 rounded-full text-sm font-semibold transition-colors ${
-                copiado === f.clave
-                  ? "bg-[var(--color-verde)] text-[var(--color-cremita)]"
-                  : "bg-[var(--color-cremita)] text-[var(--color-verde)] hover:bg-[var(--color-verde)] hover:text-[var(--color-cremita)]"
-              }`}
-            >
-              {copiado === f.clave ? <IconoListo /> : <IconoCopiar />}
-              {/* En celular solo el ícono: así la CLABE cabe en una línea. */}
-              <span aria-hidden="true" className="max-sm:hidden">{copiado === f.clave ? "Copiado" : "Copiar"}</span>
-            </button>
+          <div className="relative flex items-start justify-between gap-4">
+            <p className="font-serif text-xl sm:text-2xl leading-tight">{deposito.banco}</p>
+            <Image src="/images/Logo-papela-verde.svg" alt="" width={52} height={52} className="w-12 sm:w-[52px] h-auto brightness-0 invert opacity-90 flex-shrink-0" />
           </div>
-        ))}
-      </dl>
 
-      {montos.length > 0 && (
-        <div className="mt-5 space-y-1.5">
-          {montos.map((m, i) => (
-            <div key={m.etiqueta} className={`flex justify-between gap-3 ${i === 0 ? "text-[15px] font-semibold text-[var(--color-verde)]" : "text-sm text-[var(--color-muted)]"}`}>
-              <span>{m.etiqueta}</span>
-              <span className="tabular-nums">{fmt(m.valor)}</span>
-            </div>
-          ))}
+          <dl className="relative space-y-3">
+            {numeros.map((n) => (
+              <div key={n.clave} className="flex items-end justify-between gap-2">
+                <div className="min-w-0">
+                  <dt className="text-xs opacity-80">{n.etiqueta}</dt>
+                  <dd className={`mt-1 font-semibold tabular-nums whitespace-nowrap leading-7 ${n.valor.length > 16 ? "text-[15px] sm:text-lg" : "text-[17px] sm:text-[22px]"}`}>
+                    {agrupar(n.valor)}
+                  </dd>
+                </div>
+                <BotonCopiar etiqueta={n.etiqueta} copiado={copiado === n.clave} onClick={() => copiar(n.clave, n.valor)} />
+              </div>
+            ))}
+            {deposito.titular && (
+              <div className="flex items-end justify-between gap-2">
+                <div className="min-w-0">
+                  <dt className="text-xs opacity-80">Titular</dt>
+                  <dd className="mt-1 text-base font-medium leading-6 break-words">{deposito.titular}</dd>
+                </div>
+                <BotonCopiar etiqueta="Titular" copiado={copiado === "titular"} onClick={() => copiar("titular", deposito.titular)} />
+              </div>
+            )}
+          </dl>
         </div>
-      )}
 
-      {deposito.nota && <p className="mt-5 text-sm text-[var(--color-text)] leading-relaxed">{deposito.nota}</p>}
+        <div>
+          {montos.map((m, i) =>
+            i === 0 ? (
+              <div key={m.etiqueta}>
+                <p className="text-sm text-[var(--color-muted)]">{m.etiqueta}</p>
+                <p className="font-serif text-[32px] leading-10 text-[var(--color-verde)] tabular-nums">{fmt(m.valor)}</p>
+              </div>
+            ) : (
+              <p key={m.etiqueta} className="mt-1 text-sm text-[var(--color-muted)] tabular-nums">
+                {m.etiqueta}: {fmt(m.valor)}
+              </p>
+            ),
+          )}
+          {deposito.nota && (
+            <p className="mt-4 pt-4 border-t border-[var(--color-border)] text-sm text-[var(--color-text)] leading-relaxed">{deposito.nota}</p>
+          )}
+        </div>
+      </div>
       <p className="sr-only" aria-live="polite">{copiado ? "Copiado al portapapeles" : ""}</p>
     </section>
   );
@@ -716,7 +736,6 @@ export default function CotizacionDoc() {
         {cot.deposito && restante > 0.005 && (
           <DatosDeposito
             deposito={cot.deposito}
-            folio={cot.folio}
             montos={
               hayAnticipo
                 ? [{ etiqueta: "Restante por pagar", valor: restante }]
