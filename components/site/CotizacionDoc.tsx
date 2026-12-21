@@ -566,23 +566,23 @@ export default function CotizacionDoc() {
       <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6 print:p-0 print:space-y-0 print:max-w-none">
 
         {/* ── Portada ── */}
-        <section className="portada relative overflow-hidden rounded-[24px] bg-[var(--color-verde)] text-[var(--color-cremita)] px-8 sm:px-14 pt-14 sm:pt-20 pb-36 sm:pb-44 print:rounded-none">
+        <section className="portada relative overflow-hidden rounded-[24px] bg-[var(--color-verde)] text-[var(--color-cremita)] px-6 sm:px-14 pt-8 sm:pt-20 pb-24 sm:pb-44 print:rounded-none">
           <Image
             src="/images/Logo-papela-verde.svg"
             alt="Papela Atelier"
             width={130}
             height={44}
-            className="cot-rise mb-12 sm:mb-16 brightness-0 invert opacity-90"
+            className="cot-rise w-24 sm:w-[130px] h-auto mb-6 sm:mb-16 brightness-0 invert opacity-90"
           />
 
-          <p className="cot-rise text-[11px] font-semibold uppercase tracking-[0.35em] opacity-80 mb-4" style={{ animationDelay: "0.1s" }}>
+          <p className="cot-rise text-[11px] font-semibold uppercase tracking-[0.35em] opacity-80 mb-3 sm:mb-4" style={{ animationDelay: "0.1s" }}>
             Cotización{cot.folio ? ` · ${cot.folio}` : ""}
           </p>
-          <h1 className="cot-rise font-serif font-extralight text-[clamp(2.2rem,6vw,3.6rem)] leading-[1.08] mb-8" style={{ animationDelay: "0.2s" }}>
+          <h1 className="cot-rise font-serif font-extralight text-[clamp(2.2rem,6vw,3.6rem)] leading-[1.08] mb-6 sm:mb-8" style={{ animationDelay: "0.2s" }}>
             {cot.proyecto}
           </h1>
 
-          <div className="cot-rise flex flex-wrap gap-x-12 gap-y-4 text-sm" style={{ animationDelay: "0.32s" }}>
+          <div className="cot-rise flex flex-wrap gap-x-8 sm:gap-x-12 gap-y-4 text-sm" style={{ animationDelay: "0.32s" }}>
             {cot.cliente && (
               <div>
                 <p className="text-[10px] uppercase tracking-[0.25em] opacity-70 mb-1">Preparada para</p>
@@ -604,7 +604,7 @@ export default function CotizacionDoc() {
             viewBox="-67 133 1526 294"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
-            className="cot-ribbon absolute bottom-0 left-0 right-0 w-full pointer-events-none h-[110px] sm:h-[150px]"
+            className="cot-ribbon absolute bottom-0 left-0 right-0 w-full pointer-events-none h-20 sm:h-[150px]"
             preserveAspectRatio="xMidYMax slice"
             aria-hidden="true"
           >
