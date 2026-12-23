@@ -34,7 +34,7 @@ const ESTADO_INICIAL = (): EstadoDemo => ({
   nombre: "Papela Demo",
   desde: "2026-03-14T18:00:00.000Z",
   numero: "10000001",
-  estilo: { tema: "atardecer", textura: "ninguna", holo: true, charms: [], colores: ["#f9c5d8", "#9ec5f7", "#fff3b0"] },
+  estilo: { tema: "atardecer", textura: "ninguna", charms: [], colores: ["#f9c5d8", "#9ec5f7", "#fff3b0"] },
   // Ocho coleccionables: más que los 6 espacios de la portada, para poder
   // probar la elección (y que sobre algo en el selector).
   album: [

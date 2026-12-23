@@ -6,7 +6,7 @@
 // caras: al frente el nombre y el marco estampados en FOIL (club/FoilCanvas),
 // los Papela Coins en tinta, la portada de stickers y la planilla; atrás, el
 // logo. El giro, la inclinación y el sensor viven en club/TarjetaGiratoria. El
-// miembro puede PERSONALIZAR su tarjeta (foil, papel, fondo, textura, holo y
+// miembro puede PERSONALIZAR su tarjeta (foil, papel, fondo, textura y
 // "cositas"); la elección se guarda vía PATCH al mismo endpoint.
 //
 // FONDOS: imágenes reales (public/images/club/fondos) — auras con grano,
@@ -32,7 +32,9 @@ import TarjetaGiratoria from "./club/TarjetaGiratoria";
 import PlanillaClub from "./club/PlanillaClub";
 import RascaSticker from "./club/RascaSticker";
 import FichaSticker from "./club/FichaSticker";
+import SelectorColor from "./club/SelectorColor";
 import SelectorPortada from "./club/SelectorPortada";
+import { FilaMuestras, MUESTRA, MuestraFondo, OpcionConNombre, SeccionEditor, aroElegido } from "./club/EditorUI";
 import MenuClub from "./club/MenuClub";
 import {
   PORTADA_SLOTS, clubApi, clubOrigen, copiarTexto, stickerSrc,
@@ -61,7 +63,6 @@ type Estilo = {
   tema: TemaId;
   foil: FoilId;
   textura: TexturaId;
-  holo: boolean;
   charms: Charm[];
   colores: Colores;
   // Ids de los coleccionables que el miembro puso en los óvalos de la portada.
@@ -70,12 +71,12 @@ type Estilo = {
 };
 
 const COLORES_DEFAULT: Colores = ["#f9c5d8", "#9ec5f7", "#fff3b0"];
-const ESTILO_DEFAULT: Estilo = { tema: "atardecer", foil: FOIL_DEFAULT, textura: "ninguna", holo: true, charms: [], colores: COLORES_DEFAULT, portada: [] };
+const ESTILO_DEFAULT: Estilo = { tema: "atardecer", foil: FOIL_DEFAULT, textura: "ninguna", charms: [], colores: COLORES_DEFAULT, portada: [] };
 
 type Tema = {
   nombre: string;
   ink: string;  // tinta del texto/bordes sobre este fondo
-  claro: boolean; // fondo claro → ajusta el blend del acabado holográfico
+  claro: boolean; // fondo claro → el foil se oscurece para leerse
   grupo: "aura" | "arte" | "brillo" | "papel";
   color: string; // color dominante — se ve mientras carga la imagen
 };
@@ -140,9 +141,21 @@ function luminancia(hex: string) {
   return 0.2126 * f(((n >> 16) & 255) / 255) + 0.7152 * f(((n >> 8) & 255) / 255) + 0.0722 * f((n & 255) / 255);
 }
 
+// Color sólido elegido por el miembro = tema "color" con los tres iguales. Así
+// se guarda sin campos nuevos en el admin; se pinta como los papeles lisos.
+const esSolido = (c: Colores) => c.every((x) => x.toLowerCase() === c[0].toLowerCase());
+
+// Colores para "Tu color": un sólido no es una mezcla, así que ahí se ven los default.
+const mezcla = (c: Colores): Colores => (esSolido(c) ? COLORES_DEFAULT : c);
+
 // Tema efectivo del tema LIBRE: tinta y blend según qué tan claros son los
 // colores elegidos (el degradado en sí se pinta en la capa de fondo).
 function temaColor(colores: Colores): Tema {
+  if (esSolido(colores)) {
+    // Sin mezcla se elige la tinta que más contrasta (0.27 = donde se igualan).
+    const claro = luminancia(colores[0]) > 0.27;
+    return { nombre: "Tu sólido", grupo: "papel", ink: claro ? "#403c3c" : "#ffffff", claro, color: colores[0] };
+  }
   const claro = colores.reduce((s, c) => s + luminancia(c), 0) / colores.length > 0.4;
   return { nombre: "Tu color", grupo: "aura", ink: claro ? "#403c3c" : "#ffffff", claro, color: colores[0] };
 }
@@ -164,6 +177,19 @@ function muestraFoil(f: FoilId) {
   const [a, b, c, d] = FOILS[f].rampa;
   return `linear-gradient(135deg,${b},${c} 32%,${d} 48%,${c} 62%,${a})`;
 }
+
+// Editor: hoja inferior en celular, panel a la derecha desde 768 px. La tarjeta
+// ocupa el resto (las medidas de los dos van de la mano).
+const LUGAR_EDITOR =
+  "inset-x-0 bottom-0 h-[max(48dvh,360px)] rounded-t-3xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:h-auto md:w-[400px] md:rounded-3xl";
+const LUGAR_TARJETA = "inset-x-0 top-0 h-[calc(100dvh-max(48dvh,360px))] md:h-dvh md:right-[416px]";
+type PestanaEditor = "foil" | "fondo" | "textura" | "cositas";
+const PESTANAS_EDITOR: { id: PestanaEditor; nombre: string }[] = [
+  { id: "fondo", nombre: "Fondo" },
+  { id: "textura", nombre: "Textura" },
+  { id: "foil", nombre: "Foil" },
+  { id: "cositas", nombre: "Cositas" },
+];
 
 const GRUPOS_TEMA: { titulo: string; grupo: Tema["grupo"] }[] = [
   { titulo: "Auras", grupo: "aura" },
@@ -332,8 +358,17 @@ function useReducedMotion() {
   );
 }
 
-// Capas decorativas del pase: textura + acabado holográfico.
-function DecorBloque({ estilo, claro, reducida, animada }: { estilo: Estilo; claro: boolean; reducida: boolean; animada?: boolean }) {
+// ¿Cabe el editor a un lado? Decide por dónde entra (abajo o por la derecha).
+const ANCHO = "(min-width: 768px)";
+function subscribeAncho(cb: () => void) {
+  const mq = window.matchMedia(ANCHO);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+const useAncho = () => useSyncExternalStore(subscribeAncho, () => window.matchMedia(ANCHO).matches, () => false);
+
+// Capas decorativas del pase: textura del papel.
+function DecorBloque({ estilo }: { estilo: Estilo }) {
   const textura = TEXTURAS[estilo.textura];
   return (
     <>
@@ -348,20 +383,6 @@ function DecorBloque({ estilo, claro, reducida, animada }: { estilo: Estilo; cla
             ...(textura.overlay ? { mixBlendMode: "overlay" as const } : {}),
           }} />
       )}
-      {estilo.holo && (
-        <div
-          aria-hidden="true"
-          className={`absolute inset-0 pointer-events-none ${animada && !reducida ? "club-holo-idle" : ""}`}
-          style={{
-            background:
-              "linear-gradient(115deg, transparent 12%, rgba(255,119,168,.34) 30%, rgba(120,220,232,.38) 42%, rgba(255,232,150,.3) 54%, rgba(168,140,255,.34) 66%, transparent 84%)",
-            backgroundSize: "250% 250%",
-            // color-dodge quema los fondos claros; ahí el brillo va en overlay suave.
-            mixBlendMode: claro ? "overlay" : "color-dodge",
-            opacity: claro ? 0.55 : 0.8,
-          }}
-        />
-      )}
     </>
   );
 }
@@ -375,6 +396,7 @@ export default function TarjetaClub() {
   const [estado, setEstado] = useState<"cargando" | "ok" | "error">("cargando");
   const [estilo, setEstilo] = useState<Estilo>(ESTILO_DEFAULT);
   const reducida = useReducedMotion();
+  const ancho = useAncho();
 
   // Álbum de coleccionables: catálogo público (cacheado en CDN) + overlays.
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
@@ -420,8 +442,22 @@ export default function TarjetaClub() {
       .catch(() => {});
   }, [ADMIN_API]);
 
-  // Editor de personalización (bottom sheet)
+  // Editor de personalización (hoja inferior, con la tarjeta a la vista)
   const [editor, setEditor] = useState(false);
+  const [pestana, setPestana] = useState<PestanaEditor>("fondo");
+  const hojaRef = useRef<HTMLDivElement>(null);
+  // Selector de color abierto dentro del editor. `antes` = el draft al abrirlo,
+  // para que "Atrás" deje todo como estaba.
+  const [picker, setPicker] = useState<{ indice: number | "solido"; antes: Estilo } | null>(null);
+  // Con el editor abierto: la página no se desliza y el foco entra a la hoja.
+  useEffect(() => {
+    if (!editor) return;
+    const raiz = document.documentElement;
+    const previo = raiz.style.overflow;
+    raiz.style.overflow = "hidden";
+    hojaRef.current?.focus({ preventScroll: true });
+    return () => { raiz.style.overflow = previo; };
+  }, [editor]);
   const [draft, setDraft] = useState<Estilo>(ESTILO_DEFAULT);
   // Aviso si el guardado en segundo plano falla (el modal cierra al instante).
   const [avisoGuardar, setAvisoGuardar] = useState<string | null>(null);
@@ -479,9 +515,43 @@ export default function TarjetaClub() {
 
   function abrirEditor() {
     setDraft(estilo);
+    setPestana("fondo");
+    setPicker(null);
     setAvisoGuardar(null);
     setEditor(true);
   }
+
+  // Abre el selector ya con ese color puesto en la tarjeta: el sólido parte del
+  // tono que trae ahora; el degradado, de su mezcla.
+  function abrirPicker(indice: number | "solido") {
+    setPicker({ indice, antes: draft });
+    const c = tema.color;
+    setDraft((d) => ({ ...d, tema: "color", colores: indice === "solido" ? [c, c, c] : mezcla(d.colores) }));
+  }
+  function ponColor(hex: string) {
+    if (!picker) return;
+    const { indice } = picker;
+    setDraft((d) => ({
+      ...d,
+      colores: indice === "solido" ? [hex, hex, hex] : (d.colores.map((c, j) => (j === indice ? hex : c)) as Colores),
+    }));
+  }
+  const cancelarPicker = useCallback(() => {
+    if (picker) setDraft(picker.antes);
+    setPicker(null);
+  }, [picker]);
+
+  // Escape regresa un paso: del selector de color al editor, y del editor fuera.
+  useEffect(() => {
+    if (!editor) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (picker) cancelarPicker();
+      else setEditor(false);
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [editor, picker, cancelarPicker]);
 
   // Persiste el estilo en segundo plano; si falla, avisa bajo la tarjeta.
   function patchEstilo(nuevo: Estilo) {
@@ -511,10 +581,10 @@ export default function TarjetaClub() {
   }
 
   // ── Arrastre de cositas sobre el cuerpo del pase ──
-  // Solo ocurre con el editor CERRADO (abierto, el backdrop cubre la tarjeta),
-  // así que siempre mueve el estilo real y se persiste al soltar.
+  // Con el editor abierto mueve el DRAFT (se guarda o se cancela con lo demás);
+  // cerrado mueve el estilo real y se persiste al soltar.
   function moverCharm(i: number, x: number, y: number) {
-    setEstilo((s) => ({
+    (editor ? setDraft : setEstilo)((s) => ({
       ...s,
       charms: s.charms.map((c, j) => (j === i ? { ...c, x, y } : c)),
     }));
@@ -544,6 +614,7 @@ export default function TarjetaClub() {
         setMoviendoCharm(false);
         if (dragIdx.current === null) return;
         dragIdx.current = null;
+        if (editor) return;
         // setTimeout: deja que React confirme la última posición en estiloRef.
         setTimeout(() => patchEstilo(estiloRef.current), 0);
       };
@@ -630,9 +701,11 @@ export default function TarjetaClub() {
   // El pase se pinta con el DRAFT mientras el editor está abierto (preview en vivo).
   const vista = editor ? draft : estilo;
   const tema = vista.tema === "color" ? temaColor(vista.colores) : esPapel(vista.tema) ? PAPELES[vista.tema] : TEMAS[vista.tema];
-  const papelFoil: PapelFoil = tema.claro ? "claro" : esPapel(vista.tema) ? "oscuro" : "foto";
+  const solidoLibre = vista.tema === "color" && esSolido(vista.colores);
+  const liso = solidoLibre || esPapel(vista.tema);
+  const papelFoil: PapelFoil = tema.claro ? "claro" : liso ? "oscuro" : "foto";
   // Relleno tenue de los óvalos, según el fondo.
-  const hueco = esPapel(vista.tema)
+  const hueco = liso
     ? (tema.claro ? "rgba(18,83,92,.09)" : "rgba(243,230,207,.10)")
     : (tema.claro ? "rgba(255,255,255,.28)" : "rgba(255,255,255,.16)");
 
@@ -657,7 +730,10 @@ export default function TarjetaClub() {
     <>
       {/* Fondo: foto FIJA (sin zoom ni deriva, conserva su resolución)
           o, en "Tu color", degradado CSS con deriva viva. */}
-      {vista.tema === "color" ? (
+      {liso ? (
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none"
+          style={{ backgroundImage: GRANO_PAPEL_URI, mixBlendMode: "soft-light", opacity: 0.34 }} />
+      ) : vista.tema === "color" ? (
         <>
           <div
             aria-hidden="true"
@@ -689,22 +765,19 @@ export default function TarjetaClub() {
             style={{ backgroundImage: GRANO_COLOR_URI, opacity: 0.16 }}
           />
         </>
-      ) : esPapel(vista.tema) ? (
-        <div aria-hidden="true" className="absolute inset-0 pointer-events-none"
-          style={{ backgroundImage: GRANO_PAPEL_URI, mixBlendMode: "soft-light", opacity: 0.34 }} />
       ) : (
         <div
           aria-hidden="true"
           className="absolute inset-0 pointer-events-none"
           style={{
             backgroundColor: tema.color,
-            backgroundImage: `url(${fondoSrc(vista.tema)})`,
+            backgroundImage: `url(${fondoSrc(vista.tema as TemaImagenId)})`,
             backgroundSize: "cover",
             backgroundPosition: "center",
           }}
         />
       )}
-      <DecorBloque estilo={vista} claro={tema.claro} reducida={reducida} animada />
+      <DecorBloque estilo={vista} />
     </>
   );
 
@@ -733,14 +806,9 @@ export default function TarjetaClub() {
   return (
     <main className="min-h-screen bg-[var(--color-bg)] flex flex-col items-center px-5 pt-8 pb-16">
       <style>{`
-        @keyframes club-holo-drift {
-          0% { background-position: 0% 50%; }
-          50% { background-position: 100% 50%; }
-          100% { background-position: 0% 50%; }
-        }
         /* Los fondos de FOTO van fijos (sin deriva ni zoom) para conservar su
            resolución. El tema "Tu color" es CSS puro, ahí sí: el degradado
-           deriva por el pase (aura viva), además del brillo holográfico. */
+           deriva por el pase (aura viva). */
         @keyframes club-fondo-drift {
           0%   { transform: translate(-6%, -4%) rotate(-3deg) scale(1.06); }
           33%  { transform: translate(5%, -2%) rotate(2.5deg) scale(1.14); }
@@ -748,7 +816,6 @@ export default function TarjetaClub() {
           100% { transform: translate(-6%, -4%) rotate(-3deg) scale(1.06); }
         }
         .club-fondo-anim { animation: club-fondo-drift 9s ease-in-out infinite; }
-        .club-holo-idle { animation: club-holo-drift 7s ease-in-out infinite; }
         /* La mancha del TERCER color deambula por la tarjeta: X y Y van en
            animaciones SEPARADAS con duraciones que no son múltiplos (31s/23s),
            así el recorrido combinado tarda ~12 min en repetirse — se siente
@@ -770,26 +837,10 @@ export default function TarjetaClub() {
         .club-orbita-x { animation: club-orbita-x 31s ease-in-out infinite; }
         .club-orbita-y { animation: club-orbita-y 23s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) {
-          .club-holo-idle { animation: none; }
           .club-fondo-anim { animation: none; }
           .club-orbita-x { animation: none; }
           .club-orbita-y { animation: none; }
         }
-        /* Color pickers del editor: círculos limpios (sin el marco nativo). */
-        .club-picker {
-          -webkit-appearance: none;
-          appearance: none;
-          width: 44px;
-          height: 44px;
-          border-radius: 9999px;
-          border: 1px solid rgba(0,0,0,.12);
-          padding: 0;
-          background: transparent;
-          cursor: pointer;
-        }
-        .club-picker::-webkit-color-swatch-wrapper { padding: 0; }
-        .club-picker::-webkit-color-swatch { border-radius: 9999px; border: none; }
-        .club-picker::-moz-color-swatch { border-radius: 9999px; border: none; }
         /* Tinta adaptativa del pase: cada fondo define --ink y todo hereda. */
         .club-ink { color: var(--ink); }
         .club-ink-40 { color: color-mix(in srgb, var(--ink) 45%, transparent); }
@@ -798,7 +849,7 @@ export default function TarjetaClub() {
 
       {/* Header: logo chico a la izquierda + pastilla glass (avisos + menú).
           Se queda pegado arriba para tener el menú siempre a mano. */}
-      <div className="sticky top-4 z-50 w-full max-w-[420px] flex items-start justify-between mb-6">
+      <div inert={editor} className="sticky top-4 z-50 w-full max-w-[420px] flex items-start justify-between mb-6">
         <Link href="/" aria-label="Ir a Papela Atelier">
           <Image src="/images/Logo-papela-verde.svg" alt="Papela Atelier" width={56} height={56} className="h-14 w-14" />
         </Link>
@@ -832,12 +883,15 @@ export default function TarjetaClub() {
       {estado === "ok" && tarjeta && (
         <>
           {/* ── Pase vertical estilo wallet (UNA sola tarjeta) ── */}
-          <div style={{ perspective: "1100px" }} className="relative w-full max-w-[380px]">
+          <div
+            className={editor
+              ? `fixed ${LUGAR_TARJETA} z-[100001] bg-[var(--color-bg)] px-5 pt-5 pb-8`
+              : "relative w-full max-w-[380px]"}>
             {/* Aviso de sorpresas: aterriza SOBRE la tarjeta y se va solo a los
                 3 s (después sigue en la campana). Fuera del div con el tilt
                 para que no se incline con la tarjeta. */}
             <AnimatePresence>
-              {avisoVisible && (
+              {avisoVisible && !editor && (
                 <motion.div
                   initial={{ opacity: 0, y: -12 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -874,6 +928,7 @@ export default function TarjetaClub() {
               despertarRef={despertarRef}
               reducida={reducida}
               congelada={moviendoCharm}
+              compacta={editor}
               colorPapel={tema.color}
               tinta={tema.ink}
               frente={
@@ -901,12 +956,12 @@ export default function TarjetaClub() {
                   {OVALOS.map((o, i) => {
                     const sticker = portadaStickers[i];
                     const lugar = { left: o.x - 43, top: o.y - 52 };
-                    const caja = "absolute flex items-center justify-center w-[86px] h-[104px] rounded-[50%]";
+                    const caja = "absolute flex items-center justify-center w-[86px] h-[104px] rounded-[50%] disabled:pointer-events-none";
                     if (sticker) {
                       const conPremio = !!misStickers.detalles?.[sticker.id]?.premio;
                       return (
                         // Tocar el sticker abre su ficha (la misma de la planilla).
-                        <button key={sticker.id} onClick={() => setFicha(sticker)} style={lugar}
+                        <button key={sticker.id} onClick={() => setFicha(sticker)} style={lugar} disabled={editor}
                           aria-label={`Ver ${sticker.nombre}${conPremio ? " — ganaste un premio" : ""}`}
                           className={`${caja} transition hover:scale-[1.07] active:scale-95`}>
                           {/* eslint-disable-next-line @next/next/no-img-element -- asset del admin */}
@@ -934,7 +989,7 @@ export default function TarjetaClub() {
                     // nada suelto que poner, queda un "+" tenue, no interactivo.
                     if (disponiblesPortada.length > 0) {
                       return (
-                        <button key={`libre-${i}`} onClick={() => setSelector(true)} style={lugar}
+                        <button key={`libre-${i}`} onClick={() => setSelector(true)} style={lugar} disabled={editor}
                           aria-label="Elegir un coleccionable para mi portada"
                           className={`${caja} club-ink transition hover:scale-[1.06] active:scale-95`}>
                           <PlusIcon className="w-6 h-6" aria-hidden="true" />
@@ -952,8 +1007,8 @@ export default function TarjetaClub() {
                   <p className="club-ink absolute inset-x-0 top-[393px] text-center text-[15px] leading-6 font-bold">
                     {misStickers.obtenidos} / {albumTotal}
                   </p>
-                  <button onClick={() => setPlanilla(true)}
-                    className="club-ink absolute left-1/2 top-[416px] -translate-x-1/2 h-11 px-3 flex items-center gap-2.5 text-[13px] font-medium whitespace-nowrap">
+                  <button onClick={() => setPlanilla(true)} disabled={editor}
+                    className="disabled:pointer-events-none club-ink absolute left-1/2 top-[416px] -translate-x-1/2 h-11 px-3 flex items-center gap-2.5 text-[13px] font-medium whitespace-nowrap">
                     Ver mi planilla completa
                     <span className="club-borde w-7 h-7 rounded-full border-[1.5px] flex items-center justify-center">
                       <ChevronRightIcon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1078,193 +1133,208 @@ export default function TarjetaClub() {
             />
           )}
 
-          {/* ── Editor de personalización (bottom sheet) ── */}
-          {editor && (
-            <div role="dialog" aria-modal="true" aria-label="Personalizar mi tarjeta"
-              className="fixed inset-0 z-[100002] flex items-end sm:items-center justify-center">
-              <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setEditor(false)} aria-hidden="true" />
-              <div className="relative w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[80vh] overflow-y-auto">
-                <div className="sticky top-0 bg-white px-5 pt-5 pb-3 flex items-center justify-between border-b border-[var(--color-border)]">
-                  <h2 className="font-serif text-lg text-[var(--color-text)]">Personalizar mi tarjeta</h2>
-                  <button onClick={() => setEditor(false)} aria-label="Cerrar"
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-cremita-3)] transition">
-                    ✕
-                  </button>
+          {/* ── Editor SIN velo: la tarjeta queda completa arriba (o a un lado, en
+              computadora) y se pinta con el draft: cada cambio se ve al momento. ── */}
+          <AnimatePresence>
+            {editor && (
+              <motion.div
+                ref={hojaRef}
+                role="dialog"
+                aria-label="Personalizar mi tarjeta"
+                tabIndex={-1}
+                initial={ancho ? { x: "110%", y: 0 } : { x: 0, y: "100%" }}
+                animate={{ x: 0, y: 0 }}
+                exit={ancho ? { x: "110%", y: 0 } : { x: 0, y: "100%" }}
+                transition={{ duration: reducida ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
+                className={`fixed ${LUGAR_EDITOR} z-[100002] flex flex-col overflow-hidden bg-white outline-none shadow-[0_-8px_32px_rgba(18,83,92,0.16)]`}
+              >
+                {picker ? (
+                  <SelectorColor
+                    key={picker.indice}
+                    titulo="Elige tu color"
+                    color={draft.colores[picker.indice === "solido" ? 0 : picker.indice]}
+                    onColor={ponColor}
+                    mezcla={picker.indice === "solido" ? undefined : {
+                      colores: draft.colores,
+                      actual: picker.indice,
+                      onActual: (indice) => setPicker({ ...picker, indice }),
+                    }}
+                    onAtras={cancelarPicker}
+                    onListo={() => setPicker(null)}
+                  />
+                ) : (
+                <>
+                <h2 className="px-5 pt-5 font-serif text-[22px] leading-none text-[var(--color-text)] md:pt-6 md:text-2xl">
+                  Personalizar tarjeta
+                </h2>
+
+                <div role="tablist" aria-label="Qué personalizar"
+                  className="mx-5 mt-4 grid grid-cols-4 rounded-full bg-[var(--color-cremita-3)] p-1">
+                  {PESTANAS_EDITOR.map((p, i) => {
+                    const activa = pestana === p.id;
+                    return (
+                      <button key={p.id} role="tab" id={`editor-${p.id}`} aria-selected={activa}
+                        aria-controls="editor-panel" tabIndex={activa ? 0 : -1}
+                        onClick={() => setPestana(p.id)}
+                        onKeyDown={(e) => {
+                          const paso = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                          if (!paso) return;
+                          const sig = PESTANAS_EDITOR[(i + paso + PESTANAS_EDITOR.length) % PESTANAS_EDITOR.length].id;
+                          setPestana(sig);
+                          document.getElementById(`editor-${sig}`)?.focus();
+                        }}
+                        className={`relative h-10 rounded-full text-sm font-semibold transition-colors ${
+                          activa ? "text-[var(--color-verde)]" : "text-[var(--color-muted)] hover:text-[var(--color-text)]"
+                        }`}>
+                        {activa && (
+                          <motion.span layoutId="editor-pestana" aria-hidden="true"
+                            transition={{ duration: reducida ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}
+                            className="absolute inset-0 rounded-full bg-white shadow-[0_1px_4px_rgba(18,83,92,0.16)]" />
+                        )}
+                        <span className="relative">{p.nombre}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                <div className="px-5 py-4 space-y-5">
-                  {/* Foil: el metal del marco, el nombre y el reverso */}
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-2">Foil</p>
-                    <div className="flex flex-wrap gap-2.5">
+                {/* key: cada pestaña empieza arriba, sin heredar el scroll */}
+                <div key={pestana} id="editor-panel" role="tabpanel" aria-labelledby={`editor-${pestana}`}
+                  className="mt-3 flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-2 pb-4 space-y-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {pestana === "foil" && (
+                    <div className="grid grid-cols-4 gap-2 pt-1">
                       {(Object.keys(FOILS) as FoilId[]).map((f) => (
-                        <button key={f} onClick={() => setDraft(d => ({ ...d, foil: f }))}
-                          aria-label={`Foil ${FOILS[f].nombre}`} aria-pressed={draft.foil === f} title={FOILS[f].nombre}
-                          className={`w-11 h-11 rounded-full border border-black/10 transition ${
-                            draft.foil === f ? "ring-2 ring-[var(--color-verde)] ring-offset-2 scale-105" : "hover:scale-105"
-                          }`}
-                          style={{ background: muestraFoil(f) }} />
+                        <OpcionConNombre key={f} nombre={FOILS[f].nombre} etiqueta={`Foil ${FOILS[f].nombre}`}
+                          elegida={draft.foil === f} onElegir={() => setDraft(d => ({ ...d, foil: f }))}>
+                          <span aria-hidden="true" className={`${MUESTRA} ${aroElegido(draft.foil === f)}`}
+                            style={{ background: muestraFoil(f) }} />
+                        </OpcionConNombre>
                       ))}
                     </div>
-                  </div>
+                  )}
 
-                  {/* Papeles lisos */}
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-2">Papel</p>
-                    <div className="flex flex-wrap gap-2.5">
-                      {(Object.keys(PAPELES) as TemaPapelId[]).map((t) => (
-                        <button key={t} onClick={() => setDraft(d => ({ ...d, tema: t }))}
-                          aria-label={`Papel ${PAPELES[t].nombre}`} aria-pressed={draft.tema === t} title={PAPELES[t].nombre}
-                          className={`w-11 h-11 rounded-full border border-black/10 transition ${
-                            draft.tema === t ? "ring-2 ring-[var(--color-verde)] ring-offset-2 scale-105" : "hover:scale-105"
-                          }`}
-                          style={{ backgroundColor: PAPELES[t].color }} />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Tu color: 1–2 colores libres → degradado vivo (animado) */}
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-1">Tu color</p>
-                    <p className="text-xs text-[var(--color-muted)] mb-2">
-                      Mezcla hasta tres colores — el degradado se mueve suavecito por tu tarjeta.
-                    </p>
-                    <div className="flex items-center gap-2.5">
-                      <button onClick={() => setDraft(d => ({ ...d, tema: "color" }))}
-                        aria-label="Usar mi combinación de colores" aria-pressed={draft.tema === "color"} title="Tu color"
-                        className={`w-11 h-11 rounded-full border border-black/10 transition ${
-                          draft.tema === "color" ? "ring-2 ring-[var(--color-verde)] ring-offset-2 scale-105" : "hover:scale-105"
-                        }`}
-                        style={{ background: `linear-gradient(135deg, ${draft.colores[0]}, ${draft.colores[1]}, ${draft.colores[2]})` }} />
-                      <span className="text-[var(--color-border)]" aria-hidden="true">│</span>
-                      {([0, 1, 2] as const).map((i) => (
-                        <input key={i} type="color" className="club-picker" aria-label={`Color ${i + 1}`}
-                          value={draft.colores[i]}
-                          onChange={(e) =>
-                            setDraft(d => ({
-                              ...d,
-                              tema: "color",
-                              colores: d.colores.map((c, j) => (j === i ? e.target.value : c)) as Colores,
-                            }))
-                          } />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Fondos de imagen, por grupo */}
-                  {GRUPOS_TEMA.map(({ titulo, grupo }) => (
-                    <div key={grupo}>
-                      <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-2">{titulo}</p>
-                      <div className="flex flex-wrap gap-2.5">
-                        {(Object.keys(TEMAS) as TemaImagenId[])
-                          .filter((t) => TEMAS[t].grupo === grupo)
-                          .map((t) => (
-                            <button key={t} onClick={() => setDraft(d => ({ ...d, tema: t }))}
-                              aria-label={TEMAS[t].nombre} aria-pressed={draft.tema === t} title={TEMAS[t].nombre}
-                              className={`w-11 h-11 rounded-full border border-black/10 transition ${
-                                draft.tema === t ? "ring-2 ring-[var(--color-verde)] ring-offset-2 scale-105" : "hover:scale-105"
-                              }`}
-                              style={{
-                                backgroundColor: TEMAS[t].color,
-                                backgroundImage: `url(${fondoSrc(t, true)})`,
-                                backgroundSize: "cover",
-                                backgroundPosition: "center",
-                              }} />
+                  {pestana === "fondo" && (
+                    <>
+                      <SeccionEditor titulo="Sólido">
+                        <FilaMuestras>
+                          {(Object.keys(PAPELES) as TemaPapelId[]).map((t) => (
+                            <MuestraFondo key={t} nombre={`Sólido ${PAPELES[t].nombre}`} elegida={draft.tema === t}
+                              onElegir={() => setDraft(d => ({ ...d, tema: t }))}
+                              style={{ backgroundColor: PAPELES[t].color }} />
                           ))}
-                      </div>
-                    </div>
-                  ))}
+                          <button type="button" onClick={() => abrirPicker("solido")}
+                            aria-label="Elegir mi color sólido" aria-pressed={solidoLibre} title="Elegir mi color"
+                            className={`${MUESTRA} ${solidoLibre ? aroElegido(true) : "bg-[var(--color-cremita-3)] text-[var(--color-verde)]"}`}
+                            style={solidoLibre ? { backgroundColor: draft.colores[0], color: tema.ink } : undefined}>
+                            <PlusIcon className="absolute inset-0 m-auto w-5 h-5" strokeWidth={2} aria-hidden="true" />
+                          </button>
+                        </FilaMuestras>
+                      </SeccionEditor>
 
-                  {/* Textura */}
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-2">Textura</p>
-                    <div className="flex flex-wrap gap-2">
+                      <SeccionEditor titulo="Degradado" ayuda="Mezcla tres colores a tu gusto.">
+                        <FilaMuestras>
+                          <MuestraFondo nombre="Usar mi degradado" elegida={draft.tema === "color" && !solidoLibre}
+                            onElegir={() => setDraft(d => ({ ...d, tema: "color", colores: mezcla(d.colores) }))}
+                            style={{ background: `linear-gradient(160deg, ${mezcla(draft.colores).join(", ")})` }} />
+                          <span className="flex items-center gap-3 pl-1">
+                            {([0, 1, 2] as const).map((i) => (
+                              <button key={i} type="button" onClick={() => abrirPicker(i)}
+                                aria-label={`Cambiar el color ${i + 1} del degradado`}
+                                className={`${MUESTRA} ${aroElegido(false)}`}
+                                style={{ backgroundColor: mezcla(draft.colores)[i] }} />
+                            ))}
+                          </span>
+                        </FilaMuestras>
+                      </SeccionEditor>
+
+                      {GRUPOS_TEMA.map(({ titulo, grupo }) => (
+                        <SeccionEditor key={grupo} titulo={titulo}>
+                          <FilaMuestras>
+                            {(Object.keys(TEMAS) as TemaImagenId[])
+                              .filter((t) => TEMAS[t].grupo === grupo)
+                              .map((t) => (
+                                <MuestraFondo key={t} nombre={TEMAS[t].nombre} elegida={draft.tema === t}
+                                  onElegir={() => setDraft(d => ({ ...d, tema: t }))}
+                                  style={{
+                                    backgroundColor: TEMAS[t].color,
+                                    backgroundImage: `url(${fondoSrc(t, true)})`,
+                                    backgroundSize: "cover",
+                                    backgroundPosition: "center",
+                                  }} />
+                              ))}
+                          </FilaMuestras>
+                        </SeccionEditor>
+                      ))}
+                    </>
+                  )}
+
+                  {pestana === "textura" && (
+                    <div className="grid grid-cols-4 gap-x-2 gap-y-4 pt-1">
                       {(Object.keys(TEXTURAS) as TexturaId[]).map((t) => (
-                        <button key={t} onClick={() => setDraft(d => ({ ...d, textura: t }))}
-                          aria-pressed={draft.textura === t}
-                          className={`text-xs px-3.5 py-1.5 rounded-full border-[1.5px] font-sans font-semibold transition ${
-                            draft.textura === t
-                              ? "bg-[var(--color-verde)] text-[var(--color-cremita)] border-[var(--color-verde)]"
-                              : "border-[var(--color-border)] text-[var(--color-muted)] hover:border-[var(--color-verde)] hover:text-[var(--color-verde)]"
-                          }`}>
-                          {TEXTURAS[t].nombre}
-                        </button>
+                        <OpcionConNombre key={t} nombre={TEXTURAS[t].nombre} elegida={draft.textura === t}
+                          onElegir={() => setDraft(d => ({ ...d, textura: t }))}>
+                          {/* La textura sobre el color de SU tarjeta */}
+                          <span aria-hidden="true" className={`${MUESTRA} ${aroElegido(draft.textura === t)}`}
+                            style={{ backgroundColor: tema.color, color: tema.ink }}>
+                            {TEXTURAS[t].style && (
+                              <span className="absolute inset-0 rounded-xl"
+                                style={{
+                                  ...TEXTURAS[t].style,
+                                  opacity: TEXTURAS[t].opacidad,
+                                  ...(TEXTURAS[t].overlay ? { mixBlendMode: "overlay" as const } : {}),
+                                }} />
+                            )}
+                          </span>
+                        </OpcionConNombre>
                       ))}
                     </div>
-                  </div>
+                  )}
 
-                  {/* Holo */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-terracota)]">Acabado holográfico</p>
-                      <p className="text-xs text-[var(--color-muted)] mt-0.5">Brillo iridiscente que se mueve con tu tarjeta.</p>
-                    </div>
-                    <button type="button" role="switch" aria-checked={draft.holo} aria-label="Acabado holográfico"
-                      onClick={() => setDraft(d => ({ ...d, holo: !d.holo }))}
-                      className={`relative w-11 h-6 rounded-full flex-shrink-0 transition-colors ${
-                        draft.holo ? "bg-[var(--color-verde)]" : "bg-[var(--color-border)]"
-                      }`}>
-                      <span aria-hidden="true"
-                        className={`absolute left-0 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                          draft.holo ? "translate-x-[22px]" : "translate-x-0.5"
-                        }`} />
-                    </button>
-                  </div>
-
-                  {/* Cositas */}
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-1">Cositas creativas</p>
-                    <p className="text-xs text-[var(--color-muted)] mb-2">
-                      Elige hasta {MAX_CHARMS} — al guardar podrás arrastrarlas sobre tu tarjeta para acomodarlas.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {CHARMS.map((c) => {
-                        const activo = draft.charms.some(ch => ch.e === c);
-                        const lleno = draft.charms.length >= MAX_CHARMS;
-                        return (
-                          <button key={c} aria-pressed={activo} aria-label={`Cosita ${c}`}
-                            onClick={() =>
-                              setDraft(d => ({
-                                ...d,
-                                charms: activo ? d.charms.filter(ch => ch.e !== c)
-                                  : d.charms.length >= MAX_CHARMS ? d.charms
-                                  : [...d.charms, { e: c, ...CHARM_POS_DEFAULT[d.charms.length % CHARM_POS_DEFAULT.length] }],
-                              }))
-                            }
-                            disabled={!activo && lleno}
-                            className={`w-11 h-11 rounded-xl text-xl flex items-center justify-center border-[1.5px] transition disabled:opacity-35 disabled:cursor-not-allowed ${
-                              activo
-                                ? "border-[var(--color-verde)] bg-[var(--color-cremita-3)]"
-                                : "border-[var(--color-border)] bg-white hover:border-[var(--color-verde)]"
-                            }`}>
-                            {c}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
+                  {pestana === "cositas" && (
+                    <SeccionEditor titulo={`Elige hasta ${MAX_CHARMS}`} ayuda="Arrástralas sobre tu tarjeta para acomodarlas.">
+                      <div className="flex flex-wrap gap-3 pt-1">
+                        {CHARMS.map((c) => {
+                          const activo = draft.charms.some(ch => ch.e === c);
+                          const lleno = draft.charms.length >= MAX_CHARMS;
+                          return (
+                            <button key={c} type="button" aria-pressed={activo} aria-label={`Cosita ${c}`}
+                              onClick={() =>
+                                setDraft(d => ({
+                                  ...d,
+                                  charms: activo ? d.charms.filter(ch => ch.e !== c)
+                                    : d.charms.length >= MAX_CHARMS ? d.charms
+                                    : [...d.charms, { e: c, ...CHARM_POS_DEFAULT[d.charms.length % CHARM_POS_DEFAULT.length] }],
+                                }))
+                              }
+                              disabled={!activo && lleno}
+                              className={`${MUESTRA} text-2xl disabled:cursor-not-allowed disabled:opacity-35 ${
+                                activo
+                                  ? "bg-[var(--color-verde-light)] ring-2 ring-inset ring-[var(--color-verde)]"
+                                  : "bg-[var(--color-cremita-3)] hover:bg-[var(--color-cremita-2)]"
+                              }`}>
+                              {c}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </SeccionEditor>
+                  )}
                 </div>
 
-                <div className="sticky bottom-0 bg-white border-t border-[var(--color-border)] px-5 py-4 flex items-center justify-between gap-3">
-                  <button onClick={() => setDraft((d) => ({ ...ESTILO_DEFAULT, portada: d.portada }))}
-                    className="text-sm font-sans font-semibold text-[var(--color-muted)] hover:text-[var(--color-text)] transition">
-                    Restablecer
+                <div className="flex items-center gap-2 bg-white px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                  <button onClick={() => setEditor(false)}
+                    className="flex-1 h-12 rounded-full text-sm font-semibold text-[var(--color-muted)] hover:bg-[var(--color-cremita-3)] hover:text-[var(--color-text)] transition">
+                    Cancelar
                   </button>
-                  <div className="flex gap-2">
-                    <button onClick={() => setEditor(false)}
-                      className="px-5 py-2.5 rounded-full border-2 border-[var(--color-border)] text-sm font-sans font-semibold text-[var(--color-text)] hover:border-[var(--color-verde)] hover:text-[var(--color-verde)] transition">
-                      Cancelar
-                    </button>
-                    <button onClick={guardarEstilo}
-                      className="px-5 py-2.5 rounded-full bg-[var(--color-verde)] text-sm font-sans font-semibold text-[var(--color-cremita)] hover:opacity-85 transition">
-                      Guardar
-                    </button>
-                  </div>
+                  <button onClick={guardarEstilo}
+                    className="flex-1 h-12 rounded-full bg-[var(--color-verde)] text-sm font-semibold text-[var(--color-cremita)] hover:opacity-85 transition">
+                    Guardar
+                  </button>
                 </div>
-              </div>
-            </div>
-          )}
+                </>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </>
       )}
     </main>

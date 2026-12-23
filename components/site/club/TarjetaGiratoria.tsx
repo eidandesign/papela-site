@@ -30,6 +30,8 @@ type Props = {
   reducida: boolean;
   /** Mientras se acomoda una cosita la tarjeta se queda de frente y quieta. */
   congelada: boolean;
+  /** Editor abierto: la tarjeta se achica para caber también a lo alto. */
+  compacta?: boolean;
   colorPapel: string;
   tinta: string;
 };
@@ -41,7 +43,7 @@ const lados = (ry: number) => {
 };
 
 export default function TarjetaGiratoria({
-  frente, reverso, foilFrente, foilReverso, despertarRef, reducida, congelada, colorPapel, tinta,
+  frente, reverso, foilFrente, foilReverso, despertarRef, reducida, congelada, compacta = false, colorPapel, tinta,
 }: Props) {
   const tarjeta = useRef<HTMLDivElement>(null);
   const eje = useRef<HTMLDivElement>(null);
@@ -66,12 +68,15 @@ export default function TarjetaGiratoria({
     const el = tarjeta.current;
     const padre = el?.parentElement;
     if (!el || !padre) return;
-    const ajusta = () => el.style.setProperty("--s", String(Math.min(1, padre.clientWidth / TARJETA_W)));
+    const ajusta = () => {
+      const alto = compacta ? padre.clientHeight / TARJETA_H : 1;
+      el.style.setProperty("--s", String(Math.max(0.2, Math.min(1, padre.clientWidth / TARJETA_W, alto))));
+    };
     ajusta();
     const ro = new ResizeObserver(ajusta);
     ro.observe(padre);
     return () => ro.disconnect();
-  }, []);
+  }, [compacta]);
 
   // Loop de animación. Se detiene con la pestaña oculta, con la tarjeta fuera
   // de pantalla y, con movimiento reducido, en cuanto no hay nada que mover.
@@ -240,8 +245,8 @@ export default function TarjetaGiratoria({
   const canto = { background: `color-mix(in srgb, ${colorPapel} 68%, #000)` };
 
   return (
-    <div className="flex flex-col items-center w-full">
-      <div className="w-full flex justify-center">
+    <div className={`flex flex-col items-center w-full ${compacta ? "h-full" : ""}`}>
+      <div className={`w-full flex justify-center ${compacta ? "flex-1 min-h-0 items-center" : ""}`}>
         <div
           ref={tarjeta}
           data-tarjeta
@@ -252,7 +257,7 @@ export default function TarjetaGiratoria({
           onPointerLeave={() => { g.current.hx = 0; g.current.hy = 0; }}
           onClickCapture={filtraClick}
           onDragStart={(e) => e.preventDefault()}
-          className="relative flex-shrink-0 touch-pan-y select-none cursor-grab active:cursor-grabbing [-webkit-touch-callout:none]"
+          className="relative flex-shrink-0 transition-[width,height] duration-300 motion-reduce:transition-none touch-pan-y select-none cursor-grab active:cursor-grabbing [-webkit-touch-callout:none]"
           style={{
             "--s": 1,
             "--ink": tinta,
@@ -267,7 +272,7 @@ export default function TarjetaGiratoria({
           {/* pointer-events-none: esta capa vive en el mismo espacio 3D, en z=0.
               Al inclinarse, la mitad que se va hacia atrás queda detrás de ella
               y le robaba los toques. Solo las caras los reciben. */}
-          <div className="absolute left-0 top-0 origin-top-left pointer-events-none [transform-style:preserve-3d]"
+          <div className="absolute left-0 top-0 origin-top-left pointer-events-none transition-transform duration-300 motion-reduce:transition-none [transform-style:preserve-3d]"
             style={{ width: TARJETA_W, height: TARJETA_H, transform: "scale(var(--s))" }}>
             <div ref={eje} className="absolute inset-0 [transform-style:preserve-3d] will-change-transform">
               {[-1, 0, 1].map((z) => (
@@ -293,13 +298,13 @@ export default function TarjetaGiratoria({
         </div>
       </div>
 
-      <div className="mt-12 flex items-center justify-center gap-3">
+      <div className={compacta ? "absolute top-4 right-4 sm:right-[max(1rem,calc(50%-256px))]" : "mt-12 flex items-center justify-center gap-3"}>
         <button type="button" onClick={voltear}
           aria-label={volteada ? "Ver el frente" : "Ver el reverso"} title={volteada ? "Ver el frente" : "Ver el reverso"}
           className="flex items-center justify-center w-12 h-12 rounded-full bg-[var(--color-verde)] text-[var(--color-cremita)] transition hover:opacity-85">
           <ArrowPathIcon className="w-6 h-6" aria-hidden="true" />
         </button>
-        {!reducida && sensor === "permiso" && (
+        {!compacta && !reducida && sensor === "permiso" && (
           <button type="button" onClick={pedir}
             aria-label="Mover con el celular" title="Mover con el celular"
             className="flex items-center justify-center w-12 h-12 rounded-full border-2 border-[var(--color-verde)] text-[var(--color-verde)] transition hover:bg-[var(--color-verde-light)]">
@@ -307,7 +312,7 @@ export default function TarjetaGiratoria({
           </button>
         )}
       </div>
-      {!reducida && sensor === "negado" && (
+      {!compacta && !reducida && sensor === "negado" && (
         <p role="status" className="mt-3 max-w-xs text-center text-sm text-[var(--color-muted)]">
           Tu celular no dio permiso para usar el movimiento. Puedes girarla arrastrándola.
         </p>
