@@ -3,12 +3,32 @@
 // Menú de la tarjeta del Club — pastilla "liquid glass" al estilo del navbar
 // del sitio (blur saturado + hamburguesa animada). Agrupa la campana de avisos
 // y un desplegable con las acciones de la tarjeta: personalizar, compartir y
-// ver la planilla (esta última sigue también dentro de la tarjeta).
+// ver la planilla (esta última sigue también dentro de la tarjeta); debajo,
+// Instagram y WhatsApp de Papela.
 
 import { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { BellIcon, ShareIcon, Squares2X2Icon, SwatchIcon } from "@heroicons/react/24/outline";
+import { NEGOCIO } from "@/lib/negocio";
+import { waHref } from "@/lib/whatsapp";
 import AnimatedBurger from "../AnimatedBurger";
+import LogoWhatsApp from "../LogoWhatsApp";
+
+function LogoInstagram({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <rect x="2.75" y="2.75" width="18.5" height="18.5" rx="5" />
+      <circle cx="12" cy="12" r="4.25" />
+      <circle cx="17.25" cy="6.75" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+// El mensaje NO lleva el link de la tarjeta: su URL es la credencial del miembro.
+const CONTACTO = [
+  { icono: LogoInstagram, label: "Instagram", href: NEGOCIO.redes.instagram },
+  { icono: LogoWhatsApp, label: "Escríbenos por WhatsApp", href: waHref("Hola Papela 🌿 soy miembro del Club Creativo") },
+];
 
 // Mismo cristal que el navbar flotante del sitio (blur + saturación), pero en
 // claro: aquí flota sobre el fondo crema y sobre la tarjeta del miembro, donde
@@ -105,6 +125,16 @@ export default function MenuClub({
                 <Icono className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
                 {label}
               </button>
+            ))}
+            <div role="separator" className="mx-3 my-1 h-px bg-[var(--color-verde)]/20" />
+            {CONTACTO.map(({ icono: Icono, label, href }) => (
+              <a key={label} role="menuitem" href={href} target="_blank" rel="noopener noreferrer"
+                onClick={() => onAbrir(false)}
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-2xl text-left text-sm font-medium transition hover:bg-[var(--color-verde)]/10"
+                style={{ color: TINTA }}>
+                <span className="flex-shrink-0"><Icono size={20} /></span>
+                {label}
+              </a>
             ))}
           </motion.div>
         )}

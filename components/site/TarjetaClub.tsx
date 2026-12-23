@@ -2,11 +2,12 @@
 
 // Tarjeta de lealtad del Club Creativo Papela — /club/[token].
 // Los DATOS viven en el admin (admin.papela-atelier.com); esta vista los lee
-// de su API pública y solo los presenta. Pase VERTICAL estilo wallet en una
-// sola tarjeta: header (título + nº de socio), álbum de stickers con contador
-// y acceso a la planilla, y nombre + fecha de miembro. El miembro puede
-// PERSONALIZAR su tarjeta (fondo, textura, holo y "cositas"); la elección se
-// guarda vía PATCH al mismo endpoint.
+// de su API pública y solo los presenta. Pase VERTICAL de 380×615 con dos
+// caras: al frente el nombre y el marco estampados en FOIL (club/FoilCanvas),
+// los Papela Coins en tinta, la portada de stickers y la planilla; atrás, el
+// logo. El giro, la inclinación y el sensor viven en club/TarjetaGiratoria. El
+// miembro puede PERSONALIZAR su tarjeta (foil, papel, fondo, textura, holo y
+// "cositas"); la elección se guarda vía PATCH al mismo endpoint.
 //
 // FONDOS: imágenes reales (public/images/club/fondos) — auras con grano,
 // gises pastel, holográficos y glitter. Cada fondo define su tinta (`ink`):
@@ -16,13 +17,18 @@
 // El fondo es DECORATIVO (material del pase); la estructura de la página usa
 // los tokens del sitio.
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronRightIcon, PlusIcon } from "@heroicons/react/24/outline";
-import { TZ } from "@/lib/fecha";
+import {
+  FOILS, FOIL_DEFAULT, NOMBRE_X, OVALOS, TARJETA_W, TEXTO_CLUB, acomodaNombre, foilValido,
+  type FoilId, type PapelFoil, type TextoFoil,
+} from "@/lib/club/tarjeta-foil";
+import FoilCanvas, { cargarFuenteFoil, type FoilRef } from "./club/FoilCanvas";
+import TarjetaGiratoria from "./club/TarjetaGiratoria";
 import PlanillaClub from "./club/PlanillaClub";
 import RascaSticker from "./club/RascaSticker";
 import FichaSticker from "./club/FichaSticker";
@@ -41,7 +47,9 @@ type TemaImagenId =
   | "atardecer" | "aura" | "bruma" | "horizonte"
   | "arcoiris" | "sol" | "vitral"
   | "seda" | "perla" | "opalo" | "destellos" | "tul" | "cuarzo" | "remolino";
-type TemaId = TemaImagenId | "color";
+// Papeles lisos (color sólido con grano): donde mejor se ve el foil.
+type TemaPapelId = "papel-verde" | "papel-crema" | "papel-terracota" | "papel-tinta";
+type TemaId = TemaImagenId | TemaPapelId | "color";
 type TexturaId = "ninguna" | "puntos" | "rayas" | "cuadricula" | "rombos" | "confeti" | "grano";
 // Cosita decorativa: emoji + posición (%) sobre el cuerpo del pase. Sin x/y
 // usa la esquina default de su índice; el miembro la acomoda arrastrándola.
@@ -51,6 +59,7 @@ type Charm = { e: string; x?: number; y?: number };
 type Colores = [string, string, string];
 type Estilo = {
   tema: TemaId;
+  foil: FoilId;
   textura: TexturaId;
   holo: boolean;
   charms: Charm[];
@@ -61,13 +70,13 @@ type Estilo = {
 };
 
 const COLORES_DEFAULT: Colores = ["#f9c5d8", "#9ec5f7", "#fff3b0"];
-const ESTILO_DEFAULT: Estilo = { tema: "atardecer", textura: "ninguna", holo: true, charms: [], colores: COLORES_DEFAULT, portada: [] };
+const ESTILO_DEFAULT: Estilo = { tema: "atardecer", foil: FOIL_DEFAULT, textura: "ninguna", holo: true, charms: [], colores: COLORES_DEFAULT, portada: [] };
 
 type Tema = {
   nombre: string;
   ink: string;  // tinta del texto/bordes sobre este fondo
   claro: boolean; // fondo claro → ajusta el blend del acabado holográfico
-  grupo: "aura" | "arte" | "brillo";
+  grupo: "aura" | "arte" | "brillo" | "papel";
   color: string; // color dominante — se ve mientras carga la imagen
 };
 
@@ -77,6 +86,14 @@ type Tema = {
 function fondoSrc(id: TemaImagenId, thumb = false) {
   return `/images/club/fondos/${id}${thumb ? "-thumb" : ""}.jpg`;
 }
+
+const PAPELES: Record<TemaPapelId, Tema> = {
+  "papel-verde":     { nombre: "Verde",     grupo: "papel", ink: "#f3e6cf", claro: false, color: "#12535c" },
+  "papel-crema":     { nombre: "Cremita",   grupo: "papel", ink: "#403c3c", claro: true,  color: "#f3e6cf" },
+  "papel-terracota": { nombre: "Terracota", grupo: "papel", ink: "#fbeedd", claro: false, color: "#8c482a" },
+  "papel-tinta":     { nombre: "Tinta",     grupo: "papel", ink: "#f3e6cf", claro: false, color: "#0b2f4d" },
+};
+const esPapel = (t: TemaId): t is TemaPapelId => t in PAPELES;
 
 const TEMAS: Record<TemaImagenId, Tema> = {
   // ── Auras (degradados difusos con grano) ──
@@ -102,7 +119,7 @@ const TEMAS: Record<TemaImagenId, Tema> = {
 
 // Un tema guardado con un id viejo (o basura) cae al default sin romper.
 function temaValido(t: unknown): TemaId {
-  return t === "color" || (typeof t === "string" && t in TEMAS) ? (t as TemaId) : ESTILO_DEFAULT.tema;
+  return t === "color" || (typeof t === "string" && (Object.hasOwn(TEMAS, t) || Object.hasOwn(PAPELES, t))) ? (t as TemaId) : ESTILO_DEFAULT.tema;
 }
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -141,6 +158,13 @@ function gradienteColores([c1, c2]: Colores) {
   );
 }
 
+// Muestra del metal en el editor.
+function muestraFoil(f: FoilId) {
+  if (f === "holo") return "linear-gradient(135deg,#f7b6d8,#b9a8f0,#9fdcec,#fdf0b0,#f7b6d8)";
+  const [a, b, c, d] = FOILS[f].rampa;
+  return `linear-gradient(135deg,${b},${c} 32%,${d} 48%,${c} 62%,${a})`;
+}
+
 const GRUPOS_TEMA: { titulo: string; grupo: Tema["grupo"] }[] = [
   { titulo: "Auras", grupo: "aura" },
   { titulo: "Arte", grupo: "arte" },
@@ -155,6 +179,10 @@ const GRANO_URI =
 // desaturado y con más octavas — imita la arenilla de los pósters riso.
 const GRANO_COLOR_URI =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.8'/%3E%3C/svg%3E\")";
+
+// Fibra del papel liso, suave (la del prototipo aprobado).
+const GRANO_PAPEL_URI =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E\")";
 
 // Patrones dibujados con currentColor (la capa hereda --ink), así se ven
 // tanto en fondos oscuros como claros. `opacidad` calibra cada patrón.
@@ -269,11 +297,25 @@ function fmtCoins(centavos: number) {
   });
 }
 
-function fechaLarga(iso: string) {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  // club_desde es timestamp UTC; sin forzar la zona, Vercel/UTC resta un día.
-  return d.toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: TZ });
+// Renglones que se estampan en foil al frente. El nombre usa lo que deja libre
+// el saldo, así que se acomoda cuando ya se sabe cuánto mide ese bloque.
+function useTextosFrente(nombre: string | undefined, saldoTexto: string) {
+  const saldoRef = useRef<HTMLDivElement>(null);
+  const [textos, setTextos] = useState<TextoFoil[]>([]);
+  useLayoutEffect(() => {
+    if (!nombre) return;
+    let vivo = true;
+    cargarFuenteFoil().then(() => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      const saldo = saldoRef.current;
+      if (!vivo || !ctx || !saldo) return;
+      ctx.font = '400 100px "PP Editorial New", Georgia, serif';
+      const ancho = TARJETA_W - NOMBRE_X * 2 - saldo.offsetWidth - 16;
+      setTextos([...acomodaNombre(nombre, ancho, (t) => ctx.measureText(t).width / 100), TEXTO_CLUB]);
+    });
+    return () => { vivo = false; };
+  }, [nombre, saldoTexto]);
+  return { saldoRef, textos };
 }
 
 // prefers-reduced-motion como store externo (evita setState dentro del efecto).
@@ -384,13 +426,17 @@ export default function TarjetaClub() {
   // Aviso si el guardado en segundo plano falla (el modal cierra al instante).
   const [avisoGuardar, setAvisoGuardar] = useState<string | null>(null);
 
-  // Tilt 3D: rx/ry en grados, px/py = posición del puntero (%) para el brillo.
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, activo: false });
+  // Foil de cada cara: lo pinta el loop de TarjetaGiratoria. Al cambiar una
+  // máscara se pide otro cuadro (con movimiento reducido no hay loop corriendo).
+  const foilFrente = useRef<FoilRef>(null);
+  const foilReverso = useRef<FoilRef>(null);
+  const despertarRef = useRef<(() => void) | null>(null);
+  const despertar = useCallback(() => despertarRef.current?.(), []);
 
   // Arrastre de cositas: índice en drag + espejo del estilo para persistir al soltar.
   const cuerpoRef = useRef<HTMLDivElement>(null);
   const dragIdx = useRef<number | null>(null);
+  const [moviendoCharm, setMoviendoCharm] = useState(false);
   const estiloRef = useRef(estilo);
   useEffect(() => { estiloRef.current = estilo; }, [estilo]);
 
@@ -407,6 +453,7 @@ export default function TarjetaClub() {
                 ...ESTILO_DEFAULT,
                 ...json.estilo,
                 tema: temaValido(json.estilo.tema),
+                foil: foilValido(json.estilo.foil),
                 colores: coloresValidos(json.estilo.colores),
                 charms: normalizaCharms(json.estilo.charms),
                 // El admin todavía puede no conocer `portada` (sanea con
@@ -429,19 +476,6 @@ export default function TarjetaClub() {
       .then((json) => { if (json?.stickers) setCatalogo(json); })
       .catch(() => {});
   }, [ADMIN_API]);
-
-  function onMove(e: React.PointerEvent<HTMLDivElement>) {
-    // Sin tilt mientras se arrastra una cosita (mueve el plano bajo el cursor).
-    if (reducida || !cardRef.current || dragIdx.current !== null) return;
-    const r = cardRef.current.getBoundingClientRect();
-    const x = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1);
-    const y = Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1);
-    setTilt({ ry: (x - 0.5) * 10, rx: -(y - 0.5) * 8, activo: true });
-  }
-
-  function onLeave() {
-    setTilt({ rx: 0, ry: 0, activo: false });
-  }
 
   function abrirEditor() {
     setDraft(estilo);
@@ -493,6 +527,7 @@ export default function TarjetaClub() {
       e.preventDefault(); // sin selección de texto ni drag nativo del emoji
       e.stopPropagation();
       dragIdx.current = i;
+      setMoviendoCharm(true); // la tarjeta se queda quieta mientras tanto
 
       const alMover = (ev: PointerEvent) => {
         const idx = dragIdx.current;
@@ -506,6 +541,7 @@ export default function TarjetaClub() {
         window.removeEventListener("pointermove", alMover);
         window.removeEventListener("pointerup", alSoltar);
         window.removeEventListener("pointercancel", alSoltar);
+        setMoviendoCharm(false);
         if (dragIdx.current === null) return;
         dragIdx.current = null;
         // setTimeout: deja que React confirme la última posición en estiloRef.
@@ -593,7 +629,17 @@ export default function TarjetaClub() {
   }
   // El pase se pinta con el DRAFT mientras el editor está abierto (preview en vivo).
   const vista = editor ? draft : estilo;
-  const tema = vista.tema === "color" ? temaColor(vista.colores) : TEMAS[vista.tema];
+  const tema = vista.tema === "color" ? temaColor(vista.colores) : esPapel(vista.tema) ? PAPELES[vista.tema] : TEMAS[vista.tema];
+  const papelFoil: PapelFoil = tema.claro ? "claro" : esPapel(vista.tema) ? "oscuro" : "foto";
+  // Relleno tenue de los óvalos, según el fondo.
+  const hueco = esPapel(vista.tema)
+    ? (tema.claro ? "rgba(18,83,92,.09)" : "rgba(243,230,207,.10)")
+    : (tema.claro ? "rgba(255,255,255,.28)" : "rgba(255,255,255,.16)");
+
+  const coins = fmtCoins(tarjeta?.saldo?.disponibleCentavos ?? 0);
+  const { saldoRef, textos } = useTextosFrente(tarjeta?.nombre, coins);
+  // Cambiar foil o fondo también necesita otro cuadro.
+  useEffect(() => { despertar(); }, [vista.foil, papelFoil, despertar]);
 
   // Compartir la tarjeta (elección del miembro): share nativo o copiar link.
   async function compartir() {
@@ -605,6 +651,84 @@ export default function TarjetaClub() {
       setTimeout(() => setCompartido(false), 2000);
     }
   }
+
+  // Fondo del papel: el mismo en las dos caras.
+  const fondo = (
+    <>
+      {/* Fondo: foto FIJA (sin zoom ni deriva, conserva su resolución)
+          o, en "Tu color", degradado CSS con deriva viva. */}
+      {vista.tema === "color" ? (
+        <>
+          <div
+            aria-hidden="true"
+            className={`absolute -inset-[25%] pointer-events-none ${reducida ? "" : "club-fondo-anim"}`}
+            style={{ background: gradienteColores(vista.colores) }}
+          />
+          {/* Tercer color: mancha difusa GRANDE que deambula por la
+              tarjeta (X y Y desacoplados = camino casi aleatorio) */}
+          <div
+            aria-hidden="true"
+            className={`absolute -inset-[25%] pointer-events-none ${reducida ? "" : "club-orbita-x"}`}
+          >
+            <div
+              className={`absolute inset-0 ${reducida ? "" : "club-orbita-y"}`}
+              style={{ background: `radial-gradient(62% 52% at 50% 50%, ${vista.colores[2]}, transparent 72%)` }}
+            />
+          </div>
+          {/* Grano en dos capas: overlay marca el contraste y la capa
+              normal (tenue) garantiza arenilla visible sobre
+              cualquier color, claro u oscuro. */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none"
+            style={{ backgroundImage: GRANO_COLOR_URI, mixBlendMode: "overlay", opacity: 0.75 }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none"
+            style={{ backgroundImage: GRANO_COLOR_URI, opacity: 0.16 }}
+          />
+        </>
+      ) : esPapel(vista.tema) ? (
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none"
+          style={{ backgroundImage: GRANO_PAPEL_URI, mixBlendMode: "soft-light", opacity: 0.34 }} />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundColor: tema.color,
+            backgroundImage: `url(${fondoSrc(vista.tema)})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
+        />
+      )}
+      <DecorBloque estilo={vista} claro={tema.claro} reducida={reducida} animada />
+    </>
+  );
+
+  // Cositas decorativas: se arrastran sobre todo el frente.
+  const charms = vista.charms.map((c, i) => {
+    const def = CHARM_POS_DEFAULT[i % CHARM_POS_DEFAULT.length];
+    return (
+      <span
+        key={`${c.e}-${i}`}
+        role="button"
+        aria-label={`Mover ${c.e}`}
+        onPointerDown={charmPointerDown(i)}
+        className="absolute z-10 text-2xl cursor-grab active:cursor-grabbing drop-shadow-[0_2px_3px_rgba(0,0,0,0.25)]"
+        style={{
+          left: `${c.x ?? def.x}%`,
+          top: `${c.y ?? def.y}%`,
+          transform: `translate(-50%, -50%) rotate(${CHARM_GIROS[i % CHARM_GIROS.length]}deg)`,
+          touchAction: "none",
+        }}
+      >
+        {c.e}
+      </span>
+    );
+  });
 
   return (
     <main className="min-h-screen bg-[var(--color-bg)] flex flex-col items-center px-5 pt-8 pb-16">
@@ -666,42 +790,8 @@ export default function TarjetaClub() {
         .club-picker::-webkit-color-swatch-wrapper { padding: 0; }
         .club-picker::-webkit-color-swatch { border-radius: 9999px; border: none; }
         .club-picker::-moz-color-swatch { border-radius: 9999px; border: none; }
-        /* Texto FOIL: gradiente metálico derivado de --ink con UN destello
-           suave. El brillo solo BARRE el texto de izquierda a derecha (ángulo
-           fijo, sin giros), con pausa entre pasadas — sutil, como inclinar la
-           tarjeta ante la luz. */
-        @keyframes club-foil-vivo {
-          0%   { background-position: 150% 0; }
-          100% { background-position: -50% 0; }
-        }
-        .club-foil {
-          background-image: linear-gradient(100deg,
-            var(--ink) 0%,
-            var(--ink) 38%,
-            color-mix(in srgb, var(--ink) 45%, #ffb6d9) 45%,
-            color-mix(in srgb, var(--ink) 10%, #ffffff) 50%,
-            color-mix(in srgb, var(--ink) 45%, #a8e6ff) 55%,
-            var(--ink) 62%,
-            var(--ink) 100%);
-          background-size: 220% 100%;
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-          animation: club-foil-vivo 7s linear infinite;
-        }
-        @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
-          .club-foil { background: none; color: var(--ink); animation: none; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .club-foil { animation: none; background-position: 50% 0; }
-        }
-
         /* Tinta adaptativa del pase: cada fondo define --ink y todo hereda. */
         .club-ink { color: var(--ink); }
-        .club-ink-85 { color: color-mix(in srgb, var(--ink) 85%, transparent); }
-        .club-ink-75 { color: color-mix(in srgb, var(--ink) 75%, transparent); }
-        .club-ink-60 { color: color-mix(in srgb, var(--ink) 60%, transparent); }
-        .club-ink-50 { color: color-mix(in srgb, var(--ink) 50%, transparent); }
         .club-ink-40 { color: color-mix(in srgb, var(--ink) 45%, transparent); }
         .club-borde { border-color: color-mix(in srgb, var(--ink) 85%, transparent); }
       `}</style>
@@ -778,199 +868,110 @@ export default function TarjetaClub() {
               )}
             </AnimatePresence>
 
-            <div
-              ref={cardRef}
-              onPointerMove={onMove}
-              onPointerLeave={onLeave}
-              className="rounded-3xl overflow-hidden select-none touch-pan-y"
-              style={{
-                transform: reducida ? undefined : `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-                transition: tilt.activo ? "transform .08s linear" : "transform .5s ease",
-                transformStyle: "preserve-3d",
-                filter: "drop-shadow(0 24px 40px rgba(18,83,92,0.28))",
-                // iOS/Safari: overflow-hidden + border-radius pierde las esquinas
-                // cuando un hijo tiene transform animado (el fondo con deriva).
-                // El mask fuerza el recorte redondeado en su propia capa.
-                isolation: "isolate",
-                WebkitMaskImage: "-webkit-radial-gradient(#fff, #000)",
-              }}
-            >
-              {/* Cuerpo de color (header + sellos + miembro) */}
-              <div
-                ref={cuerpoRef}
-                className="relative overflow-hidden"
-                style={{ "--ink": tema.ink } as React.CSSProperties}
-              >
-                {/* Fondo: foto FIJA (sin zoom ni deriva, conserva su resolución)
-                    o, en "Tu color", degradado CSS con deriva viva. */}
-                {vista.tema === "color" ? (
-                  <>
-                    <div
-                      aria-hidden="true"
-                      className={`absolute -inset-[25%] pointer-events-none ${reducida ? "" : "club-fondo-anim"}`}
-                      style={{ background: gradienteColores(vista.colores) }}
-                    />
-                    {/* Tercer color: mancha difusa GRANDE que deambula por la
-                        tarjeta (X y Y desacoplados = camino casi aleatorio) */}
-                    <div
-                      aria-hidden="true"
-                      className={`absolute -inset-[25%] pointer-events-none ${reducida ? "" : "club-orbita-x"}`}
-                    >
-                      <div
-                        className={`absolute inset-0 ${reducida ? "" : "club-orbita-y"}`}
-                        style={{ background: `radial-gradient(62% 52% at 50% 50%, ${vista.colores[2]}, transparent 72%)` }}
-                      />
-                    </div>
-                    {/* Grano en dos capas: overlay marca el contraste y la capa
-                        normal (tenue) garantiza arenilla visible sobre
-                        cualquier color, claro u oscuro. */}
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 pointer-events-none"
-                      style={{ backgroundImage: GRANO_COLOR_URI, mixBlendMode: "overlay", opacity: 0.75 }}
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 pointer-events-none"
-                      style={{ backgroundImage: GRANO_COLOR_URI, opacity: 0.16 }}
-                    />
-                  </>
-                ) : (
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                      backgroundColor: tema.color,
-                      backgroundImage: `url(${fondoSrc(vista.tema)})`,
-                      backgroundSize: "cover",
-                      backgroundPosition: "center",
-                    }}
-                  />
-                )}
-                <DecorBloque estilo={vista} claro={tema.claro} reducida={reducida} animada />
+            <TarjetaGiratoria
+              foilFrente={foilFrente}
+              foilReverso={foilReverso}
+              despertarRef={despertarRef}
+              reducida={reducida}
+              congelada={moviendoCharm}
+              colorPapel={tema.color}
+              tinta={tema.ink}
+              frente={
+                <div ref={cuerpoRef} className="absolute inset-0">
+                  {fondo}
+                  {/* Relleno de los óvalos: va debajo del foil para no apagarlo */}
+                  {OVALOS.map((o) => (
+                    <span key={`${o.x}-${o.y}`} aria-hidden="true"
+                      className="absolute w-[78px] h-24 rounded-[50%] -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                      style={{ left: o.x, top: o.y, background: hueco }} />
+                  ))}
+                  <FoilCanvas ref={foilFrente} src="/images/club/foil/foil-frente.svg"
+                    textos={textos} foil={vista.foil} papel={papelFoil} onListo={despertar} />
 
-                {/* Header — el miembro y sus Papela Coins (el saldo manda; oct-2026,
-                    a petición del dueño: "prioridad a los Papela Coins") */}
-                <div className="relative flex items-start justify-between gap-4 p-6 pb-3">
-                  {/* Izquierda: el nombre, grande (antes iba al pie) */}
-                  <p className="club-foil font-serif text-[34px] leading-[1.05] break-words min-w-0">{tarjeta.nombre}</p>
-                  {/* Derecha: Papela Coins (donde antes iba el N.º de socio) */}
-                  <div className="text-right flex-shrink-0">
-                    <p className="club-ink-75 text-[9px] font-bold uppercase tracking-[0.22em]">Papela Coins</p>
-                    <p className="club-ink font-serif text-[30px] leading-none mt-1 tabular-nums">
-                      {fmtCoins(tarjeta.saldo?.disponibleCentavos ?? 0)}
-                    </p>
-                    {tarjeta.saldo?.proximoVencimiento && tarjeta.saldo.proximoVencimiento.centavos > 0 && (
-                      <p className="club-ink-75 text-[10px] mt-1.5 leading-snug">
-                        {fmtCoins(tarjeta.saldo.proximoVencimiento.centavos)} vencen el {fechaLarga(tarjeta.saldo.proximoVencimiento.venceAt)}
-                      </p>
-                    )}
+                  {/* Lo que el foil dibuja, en texto para lectores de pantalla */}
+                  <h1 className="sr-only">{tarjeta.nombre}, Club Creativo</h1>
+
+                  {/* Papela Coins: SIEMPRE en tinta sólida (el saldo se tiene que leer) */}
+                  <div ref={saldoRef} className="club-ink absolute right-11 top-[62px] text-right">
+                    <p className="text-[10px] leading-[15px] font-bold tracking-[0.06em]">Papela Coins</p>
+                    <p className="font-serif text-[32px] leading-none mt-1 tabular-nums">{coins}</p>
                   </div>
-                </div>
 
-                {/* Portada — los coleccionables que el miembro eligió mostrar */}
-                <div className="relative px-6 pt-4">
-                  {/* Sin role="img": los stickers propios son botones (abren su ficha) */}
-                  <div className="grid grid-cols-3 gap-y-6 justify-items-center">
-                    {Array.from({ length: PORTADA_SLOTS }, (_, i) => {
-                      const sticker = portadaStickers[i];
-                      if (sticker) {
-                        const conPremio = !!misStickers.detalles?.[sticker.id]?.premio;
-                        return (
-                          // Tocar el sticker abre su ficha (la misma de la planilla).
-                          <button key={sticker.id} onClick={() => setFicha(sticker)}
-                            aria-label={`Ver ${sticker.nombre}${conPremio ? " — ganaste un premio" : ""}`}
-                            className="relative flex items-center justify-center w-[86px] h-[104px] transition hover:scale-[1.07] active:scale-95">
-                            {/* eslint-disable-next-line @next/next/no-img-element -- asset del admin */}
-                            <img src={stickerSrc(origen, sticker)} alt=""
-                              className={`w-[76px] h-[76px] object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.25)] ${
-                                conPremio ? "-translate-y-1.5" : ""
-                              }`}
-                              draggable={false} />
-                            {/* Con premio: 🎁 sobre el sticker + la frase con todas
-                                sus letras (el emoji solo no se leía como "hay algo
-                                para ti"). La pill va sin emoji para caber en la
-                                columna sin chocar con la vecina. */}
-                            {conPremio && (
-                              <>
-                                <span aria-hidden="true"
-                                  className="absolute top-0 right-1 text-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
-                                  🎁
-                                </span>
-                                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/92 px-1.5 py-[3px] text-[8px] font-bold leading-none text-[var(--color-terracota)] shadow-[0_2px_6px_rgba(0,0,0,0.22)]">
-                                  Ganaste un premio
-                                </span>
-                              </>
-                            )}
-                          </button>
-                        );
-                      }
-                      // Espacio libre: el miembro elige qué poner. Si no tiene
-                      // nada suelto que poner, el óvalo se queda de adorno (un
-                      // "+" tenue, no interactivo) esperando su próximo sticker.
-                      if (disponiblesPortada.length > 0) {
-                        return (
-                          <button key={`libre-${i}`} onClick={() => setSelector(true)}
-                            aria-label="Elegir un coleccionable para mi portada"
-                            className="club-borde club-ink flex items-center justify-center w-[86px] h-[104px] rounded-[50%] border border-dashed transition hover:scale-[1.06] active:scale-95">
-                            <PlusIcon className="w-6 h-6" aria-hidden="true" />
-                          </button>
-                        );
-                      }
+                  {/* Portada — los coleccionables que el miembro eligió mostrar */}
+                  {OVALOS.map((o, i) => {
+                    const sticker = portadaStickers[i];
+                    const lugar = { left: o.x - 43, top: o.y - 52 };
+                    const caja = "absolute flex items-center justify-center w-[86px] h-[104px] rounded-[50%]";
+                    if (sticker) {
+                      const conPremio = !!misStickers.detalles?.[sticker.id]?.premio;
                       return (
-                        <span key={`vacio-${i}`}
-                          className="club-borde club-ink-40 flex items-center justify-center w-[86px] h-[104px] rounded-[50%] border border-dashed"
-                          aria-hidden="true">
-                          <PlusIcon className="w-5 h-5" />
-                        </span>
+                        // Tocar el sticker abre su ficha (la misma de la planilla).
+                        <button key={sticker.id} onClick={() => setFicha(sticker)} style={lugar}
+                          aria-label={`Ver ${sticker.nombre}${conPremio ? " — ganaste un premio" : ""}`}
+                          className={`${caja} transition hover:scale-[1.07] active:scale-95`}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- asset del admin */}
+                          <img src={stickerSrc(origen, sticker)} alt="" draggable={false}
+                            className={`w-[62px] h-[62px] object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.35)] ${
+                              conPremio ? "-translate-y-1" : ""
+                            }`} />
+                          {/* Con premio: 🎁 + la frase con todas sus letras (el
+                              emoji solo no se leía como "hay algo para ti"). */}
+                          {conPremio && (
+                            <>
+                              <span aria-hidden="true"
+                                className="absolute top-1 right-1 text-base leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
+                                🎁
+                              </span>
+                              <span className="absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-1.5 py-[3px] text-[9px] font-bold leading-none text-[var(--color-terracota)] shadow-[0_2px_6px_rgba(0,0,0,0.22)]">
+                                Ganaste un premio
+                              </span>
+                            </>
+                          )}
+                        </button>
                       );
-                    })}
-                  </div>
+                    }
+                    // Espacio libre: el miembro elige qué poner. Si no tiene
+                    // nada suelto que poner, queda un "+" tenue, no interactivo.
+                    if (disponiblesPortada.length > 0) {
+                      return (
+                        <button key={`libre-${i}`} onClick={() => setSelector(true)} style={lugar}
+                          aria-label="Elegir un coleccionable para mi portada"
+                          className={`${caja} club-ink transition hover:scale-[1.06] active:scale-95`}>
+                          <PlusIcon className="w-6 h-6" aria-hidden="true" />
+                        </button>
+                      );
+                    }
+                    return (
+                      <span key={`vacio-${i}`} aria-hidden="true" style={lugar} className={`${caja} club-ink-40`}>
+                        <PlusIcon className="w-5 h-5" />
+                      </span>
+                    );
+                  })}
 
                   {/* Contador + planilla, centrados */}
-                  <p className="club-ink relative text-center text-sm font-semibold mt-7">
+                  <p className="club-ink absolute inset-x-0 top-[393px] text-center text-[15px] leading-6 font-bold">
                     {misStickers.obtenidos} / {albumTotal}
                   </p>
                   <button onClick={() => setPlanilla(true)}
-                    className="club-ink relative mx-auto mt-3 flex items-center gap-2.5 text-xs font-medium">
+                    className="club-ink absolute left-1/2 top-[416px] -translate-x-1/2 h-11 px-3 flex items-center gap-2.5 text-[13px] font-medium whitespace-nowrap">
                     Ver mi planilla completa
-                    <span className="club-borde w-8 h-8 rounded-full border flex items-center justify-center">
-                      <ChevronRightIcon className="w-4 h-4" />
+                    <span className="club-borde w-7 h-7 rounded-full border-[1.5px] flex items-center justify-center">
+                      <ChevronRightIcon className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   </button>
+
+                  {charms}
                 </div>
-
-                {/* Pie — la marca del programa */}
-                <div className="relative p-6 pt-12 flex items-end">
-                  <p className="club-foil font-serif italic text-[28px] leading-tight whitespace-nowrap">
-                    Club Creativo
-                  </p>
-                </div>
-
-                {/* Cositas decorativas — arrastrables sobre todo el cuerpo del pase */}
-                {vista.charms.map((c, i) => {
-                  const def = CHARM_POS_DEFAULT[i % CHARM_POS_DEFAULT.length];
-                  return (
-                    <span
-                      key={`${c.e}-${i}`}
-                      role="button"
-                      aria-label={`Mover ${c.e}`}
-                      onPointerDown={charmPointerDown(i)}
-                      className="absolute z-10 text-2xl cursor-grab active:cursor-grabbing drop-shadow-[0_2px_3px_rgba(0,0,0,0.25)]"
-                      style={{
-                        left: `${c.x ?? def.x}%`,
-                        top: `${c.y ?? def.y}%`,
-                        transform: `translate(-50%, -50%) rotate(${CHARM_GIROS[i % CHARM_GIROS.length]}deg)`,
-                        touchAction: "none",
-                      }}
-                    >
-                      {c.e}
-                    </span>
-                  );
-                })}
-
-              </div>
-            </div>
+              }
+              reverso={
+                <>
+                  {fondo}
+                  <FoilCanvas ref={foilReverso} src="/images/club/foil/foil-reverso.svg"
+                    foil={vista.foil} papel={papelFoil} onListo={despertar} />
+                  <span className="sr-only">Papela Atelier, The Creative Corner</span>
+                </>
+              }
+            />
           </div>
 
           {/* Personalizar y compartir viven en el menú del header (MenuClub) */}
@@ -1092,6 +1093,36 @@ export default function TarjetaClub() {
                 </div>
 
                 <div className="px-5 py-4 space-y-5">
+                  {/* Foil: el metal del marco, el nombre y el reverso */}
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-2">Foil</p>
+                    <div className="flex flex-wrap gap-2.5">
+                      {(Object.keys(FOILS) as FoilId[]).map((f) => (
+                        <button key={f} onClick={() => setDraft(d => ({ ...d, foil: f }))}
+                          aria-label={`Foil ${FOILS[f].nombre}`} aria-pressed={draft.foil === f} title={FOILS[f].nombre}
+                          className={`w-11 h-11 rounded-full border border-black/10 transition ${
+                            draft.foil === f ? "ring-2 ring-[var(--color-verde)] ring-offset-2 scale-105" : "hover:scale-105"
+                          }`}
+                          style={{ background: muestraFoil(f) }} />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Papeles lisos */}
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-2">Papel</p>
+                    <div className="flex flex-wrap gap-2.5">
+                      {(Object.keys(PAPELES) as TemaPapelId[]).map((t) => (
+                        <button key={t} onClick={() => setDraft(d => ({ ...d, tema: t }))}
+                          aria-label={`Papel ${PAPELES[t].nombre}`} aria-pressed={draft.tema === t} title={PAPELES[t].nombre}
+                          className={`w-11 h-11 rounded-full border border-black/10 transition ${
+                            draft.tema === t ? "ring-2 ring-[var(--color-verde)] ring-offset-2 scale-105" : "hover:scale-105"
+                          }`}
+                          style={{ backgroundColor: PAPELES[t].color }} />
+                      ))}
+                    </div>
+                  </div>
+
                   {/* Tu color: 1–2 colores libres → degradado vivo (animado) */}
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-terracota)] mb-1">Tu color</p>

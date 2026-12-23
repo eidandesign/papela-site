@@ -8,7 +8,7 @@
 // El estado vive en `globalThis` para sobrevivir al hot-reload del dev server;
 // se reinicia al reiniciar el server o con GET /api/public/club/demo?reset=1.
 
-import { ADMIN_ORIGIN, type AlbumItem, type Catalogo, type MensajeClub, type StickerInfo } from "@/components/site/club/clubTipos";
+import { ADMIN_ORIGIN, type AlbumItem, type Catalogo, type MensajeClub, type SaldoTarjeta, type StickerInfo } from "@/components/site/club/clubTipos";
 
 export type PremioDemo = {
   titulo: string;
@@ -27,6 +27,7 @@ type EstadoDemo = {
   album: AlbumItem[];
   pendientes: number;
   detalles: Record<number, DetalleDemo>;
+  saldo: SaldoTarjeta;
 };
 
 const ESTADO_INICIAL = (): EstadoDemo => ({
@@ -47,6 +48,10 @@ const ESTADO_INICIAL = (): EstadoDemo => ({
     { id: 9, cantidad: 1, transferible: false },
   ],
   pendientes: 2, // dos sorpresas por rascar
+  saldo: {
+    disponibleCentavos: 14850,
+    proximoVencimiento: { centavos: 2550, venceAt: "2027-09-28T18:00:00.000Z" },
+  },
   detalles: {
     1: { historia: "El primero de la colección: nació de un boceto en servilleta.", premio: null },
     2: {

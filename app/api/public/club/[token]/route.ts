@@ -17,6 +17,7 @@ function tarjeta(st: ReturnType<typeof estadoDemo>) {
     desde: st.desde,
     numero: st.numero,
     estilo: st.estilo,
+    saldo: st.saldo,
     stickers: {
       obtenidos: st.album.length,
       pendientes: st.pendientes,
